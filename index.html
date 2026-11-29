@@ -1,0 +1,258 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Duke Freight Map</title>
+<link rel="icon" href="logo.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&display=swap">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body class="no-data">
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-truck" viewBox="0 0 32 32"><path d="M2 8.5h17v14H2zM19 13h6l4 4.5v5H19z" fill="currentColor"/><circle cx="8" cy="24" r="3" fill="currentColor" stroke="var(--panel)" stroke-width="1.6"/><circle cx="24" cy="24" r="3" fill="currentColor" stroke="var(--panel)" stroke-width="1.6"/><path d="M21 14.6h3.3l2.3 2.6H21z" fill="var(--panel)"/></symbol>
+  <symbol id="i-train" viewBox="0 0 32 32"><rect x="7" y="3" width="18" height="21" rx="4" fill="currentColor"/><rect x="10" y="7" width="12" height="7" rx="1.5" fill="var(--panel)"/><circle cx="11.5" cy="19" r="1.8" fill="var(--panel)"/><circle cx="20.5" cy="19" r="1.8" fill="var(--panel)"/><path d="M10 24l-3.5 5M22 24l3.5 5M8.5 27.5h15" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></symbol>
+  <symbol id="i-road" viewBox="0 0 24 24"><path d="M4 20 9 4m11 16L15 4M12 6v2.5m0 3V14m0 3v2" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="M12 7.5V12l3 2" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></symbol>
+  <symbol id="i-box" viewBox="0 0 24 24"><path d="M12 3 20 7v10l-8 4-8-4V7zm0 0v18M4 7l8 4 8-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></symbol>
+  <symbol id="i-plant" viewBox="0 0 24 24"><path d="M3 20V10l5 3V10l5 3V5h4l1 15z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M2 20h20" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+  <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="9.5" r="2.5" fill="none" stroke="currentColor" stroke-width="1.8"/></symbol>
+  <symbol id="i-stack" viewBox="0 0 24 24"><path d="M3 8l9-4 9 4-9 4zm0 4 9 4 9-4M3 16l9 4 9-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></symbol>
+  <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 15V4m0 0L7.5 8.5M12 4l4.5 4.5M4 15v4h16v-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-file" viewBox="0 0 24 24"><path d="M14 3H6v18h12V7zm0 0v4h4M9 12h6m-6 4h6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M8 11V8a4 4 0 0 1 8 0v3" fill="none" stroke="currentColor" stroke-width="1.8"/></symbol>
+  <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14m-5-5 5 5-5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+</svg>
+
+<div class="app">
+
+<!-- ============================== SIDEBAR (navigation only) ============================== -->
+<aside class="sidebar" id="sidebar">
+  <div class="brand">
+    <a class="logo" href="#quote" aria-label="Duke Freight Map home">
+      <img id="logo" alt="American Gypsum" hidden>
+      <span class="wordmark" id="wordmark">American Gypsum</span>
+    </a>
+    <div class="app-name">Duke Freight Map</div>
+    <button class="menu-btn" id="menuBtn" aria-expanded="false" aria-controls="sideBody">Menu</button>
+  </div>
+  <div class="side-body" id="sideBody">
+    <nav class="nav" aria-label="Sections">
+      <a href="#quote" data-view="quote"><svg viewBox="0 0 24 24"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>Lane Quote</a>
+      <a href="#carriers" data-view="carriers"><svg viewBox="0 0 24 24"><path d="M4 6h10M4 12h16M4 18h7"/></svg>Carriers</a>
+      <a href="#ranking" data-view="ranking"><svg viewBox="0 0 24 24"><path d="M5 20V10m7 10V4m7 16v-7"/></svg>Market Ranking</a>
+      <a href="#assumptions" data-view="assumptions"><svg viewBox="0 0 24 24"><path d="M4 7h9m4 0h3M4 17h3m4 0h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>Assumptions</a>
+      <a href="#method" data-view="method"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6m0-10v.5"/></svg>How It Works</a>
+      <a href="#data" data-view="data"><svg viewBox="0 0 24 24"><path d="M14 3H6v18h12V7zm0 0v4h4M9 12h6m-6 4h6"/></svg>Data File</a>
+    </nav>
+  </div>
+</aside>
+
+<!-- ============================== MAIN ============================== -->
+<main class="main" id="main">
+
+  <!-- Start screen: shown until a data file is loaded -->
+  <section class="welcome" id="welcome" aria-labelledby="welcomeTitle">
+    <div class="welcome-card">
+      <div class="eyebrow">Duke Freight Map</div>
+      <h1 id="welcomeTitle">Load the freight data to begin</h1>
+      <p class="lede">Choose the client's latest <b>History and Current Rates</b> export (saved as CSV). The map, quotes, carrier comparison and market ranking are all calculated from it.</p>
+      <label class="drop big-drop" id="drop0">
+        <input type="file" id="file0" accept=".csv,text/csv">
+        <svg aria-hidden="true"><use href="#i-upload"/></svg>
+        <span><b>Choose a CSV file</b> or drop it here</span>
+        <small>In Excel: File › Save As › CSV (Comma delimited)</small>
+      </label>
+      <div id="welcomeResult" aria-live="polite"></div>
+      <ul class="welcome-points">
+        <li><svg aria-hidden="true"><use href="#i-lock"/></svg><span><b>Stays on this computer.</b> The file is read inside your browser. It isn't uploaded anywhere or saved.</span></li>
+        <li><svg aria-hidden="true"><use href="#i-file"/></svg><span><b>Load it each visit.</b> Closing or reloading the page clears the data. Your assumption settings are remembered.</span></li>
+      </ul>
+      <details class="cols-details"><summary>Columns the file needs</summary><div class="table-wrap"><table class="cols colTable"></table></div></details>
+    </div>
+  </section>
+
+  <!-- Lane controls: shared by every data page -->
+  <section class="controls" id="controls" aria-label="Lane">
+    <label class="field ctl"><span>Origin plant</span><span class="ctl-in"><svg aria-hidden="true"><use href="#i-plant"/></svg><select id="plant"></select></span></label>
+    <label class="field ctl grow"><span>Destination</span><span class="ctl-in"><svg aria-hidden="true"><use href="#i-pin"/></svg><select id="dest"></select></span></label>
+    <label class="field ctl narrow"><span>Order size (MSF)</span><span class="ctl-in"><svg aria-hidden="true"><use href="#i-stack"/></svg><input id="order" type="number" min="1" step="10" value="500"></span><small class="hint" id="orderHint"></small></label>
+    <div class="field ctl"><span id="regionLabel">Show destinations</span><div class="seg" id="region" role="radiogroup" aria-labelledby="regionLabel"></div></div>
+    <a class="source" id="sourceBox" href="#data"></a>
+  </section>
+
+  <!-- Lane Quote (home) -->
+  <section class="view" id="view-quote" data-title="Lane Quote" hidden>
+    <header class="lane-head">
+      <div>
+        <div class="eyebrow">Delivered freight estimate</div>
+        <h1 id="laneName">—</h1>
+        <div class="chips" id="laneChips"></div>
+      </div>
+    </header>
+
+    <div class="headline" id="headline" aria-live="polite"></div>
+
+    <div class="quote-grid">
+      <div class="panel map-panel">
+        <div class="panel-head">
+          <h2>Route map</h2>
+          <div class="seg small" id="fitSeg" role="radiogroup" aria-label="Map view">
+            <button type="button" data-fit="lane" role="radio">Lane</button><button type="button" data-fit="region" role="radio">All markets</button>
+          </div>
+        </div>
+        <div class="map-wrap">
+          <svg id="map" role="img" aria-label="Map of the selected lane and destination markets"></svg>
+          <div class="map-legend" id="mapLegend"></div>
+        </div>
+        <div class="route-notes" id="routeNotes"></div>
+      </div>
+
+      <div class="panel options">
+        <div class="panel-head"><h2>Shipping options &amp; estimated costs</h2></div>
+        <p class="note" style="margin-top:-6px">Estimates from the loaded rate data. Actual rates vary by carrier, timing and availability.</p>
+        <article class="opt truck" id="optTruck"></article>
+        <article class="opt rail" id="optRail"></article>
+      </div>
+    </div>
+
+    <section class="panel details-strip" aria-labelledby="qdTitle">
+      <div class="qd-head">
+        <h2 id="qdTitle"><svg aria-hidden="true"><use href="#i-file"/></svg>Quote details</h2>
+        <div class="btns" style="margin:0"><button class="btn ghost" id="copyBtn" type="button">Copy summary</button><button class="btn" id="printBtn" type="button">Print</button></div>
+      </div>
+      <dl class="qd" id="quoteDetails"></dl>
+    </section>
+  </section>
+
+  <!-- Carriers -->
+  <section class="view" id="view-carriers" data-title="Carriers" hidden>
+    <header class="vhead"><div>
+      <div class="eyebrow">Truck cost by carrier</div>
+      <h1 id="carLane">—</h1>
+      <p class="lede" id="carLede"></p>
+    </div></header>
+    <div class="panel">
+      <div class="car-legend" id="carLegend"></div>
+      <div class="car-list" id="carList"></div>
+    </div>
+  </section>
+
+  <!-- Market ranking -->
+  <section class="view" id="view-ranking" data-title="Market Ranking" hidden>
+    <header class="vhead"><div>
+      <div class="eyebrow">Market ranking for this order</div>
+      <h1 id="rankTitle">—</h1>
+      <p class="lede">Sorted by the cheaper mode's freight per MSF. The break-even column is the delivered price needed to hit the target mill net. Click a row to open that lane. Click a column heading to sort. <span class="est-key">Grey italic rail figures</span> are estimates (no railcars went there in the data). * = estimated road miles.</p>
+    </div></header>
+    <div class="panel table-wrap">
+      <table class="rank" id="rank">
+        <thead><tr>
+          <th data-k="name" class="l">Market</th><th data-k="mi">Road mi</th><th data-k="tMsf">Truck $/MSF</th><th data-k="rMsf">Rail $/MSF</th>
+          <th data-k="cheaper" class="l">Cheaper</th><th data-k="save">Rail saves</th><th data-k="breakEven">Break-even $/MSF</th>
+          <th data-k="basis" class="l">Truck priced from</th><th data-k="pop">Metro pop.</th>
+        </tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- Assumptions -->
+  <section class="view" id="view-assumptions" data-title="Assumptions" hidden>
+    <header class="vhead">
+      <div>
+        <div class="eyebrow">Assumptions you can change</div>
+        <h1>Assumptions</h1>
+        <p class="lede">These apply to every lane and are remembered in this browser. Fields marked “from data” start at a value worked out from the loaded file for the selected plant.</p>
+      </div>
+      <button class="btn ghost" id="resetAssump" type="button">Reset to defaults</button>
+    </header>
+    <div class="assump-grid">
+      <div class="panel">
+        <h2>Price</h2>
+        <label class="field"><span>Target mill net ($/MSF)</span><input id="millNet" type="number" step="0.01"></label>
+        <p class="note">Default: Eagle's FY2026 wallboard average net sales price.</p>
+      </div>
+      <div class="panel">
+        <h2>Truck</h2>
+        <label class="field"><span>Fuel surcharge ($ per mile)</span><input id="fsc" type="number" step="0.01"></label>
+        <p class="note" id="fscNote"></p>
+        <label class="field"><span>Tarp ($ per truckload)</span><input id="tarp" type="number" step="1"></label>
+        <p class="note" id="tarpNote"></p>
+        <label class="field"><span>Base rate change (%)</span><input id="baseChg" type="number" step="1"></label>
+        <p class="note">Use for market moves in line-haul rates. Fuel is handled by the surcharge above.</p>
+        <label class="field"><span>MSF per truck</span><input id="msfTruck" type="number" step="0.1"></label>
+        <p class="note" id="msfTruckNote"></p>
+        <label class="field"><span>Truck miles per day</span><input id="truckMpd" type="number" step="10"></label>
+        <p class="note">Used for the transit-time estimate only (default 500, one driver).</p>
+      </div>
+      <div class="panel">
+        <h2>Rail</h2>
+        <label class="field"><span>Rail rate change (%)</span><input id="railChg" type="number" step="1"></label>
+        <label class="field"><span>Switch charge per railcar ($)</span><input id="swCharge" type="number" step="10"></label>
+        <p class="note">Placeholder. Ask logistics for the real interline switch figure.</p>
+        <label class="field"><span>Railroad switches on the selected lane</span><input id="swLane" type="number" min="0" step="1"></label>
+        <p class="note" id="swNote"></p>
+        <label class="field"><span>MSF per railcar</span><input id="msfCar" type="number" step="0.1"></label>
+        <p class="note" id="msfCarNote"></p>
+        <label class="check"><input id="noSiding" type="checkbox"> Customer has no rail siding</label>
+        <label class="field"><span>Local delivery truck ($ each)</span><input id="localTruck" type="number" step="1"></label>
+        <p class="note" id="localNote"></p>
+        <label class="field"><span>Rail miles per day</span><input id="railMpd" type="number" step="10"></label>
+        <label class="field"><span>Rail terminal &amp; switching days</span><input id="railDays" type="number" step="0.5"></label>
+        <p class="note">Transit-time estimate only: days = terminal days + miles ÷ miles per day. These are rough placeholders (defaults 250 mi/day and 2 days). The data has no rail transit times.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- How it works -->
+  <section class="view" id="view-method" data-title="How It Works" hidden>
+    <header class="vhead"><div>
+      <div class="eyebrow">Method and data quality</div>
+      <h1>How the estimates work</h1>
+      <p class="lede">Every figure below is recalculated from the loaded data file for the selected plant.</p>
+    </div></header>
+    <div class="method" id="method"></div>
+  </section>
+
+  <!-- Data file -->
+  <section class="view" id="view-data" data-title="Data File" hidden>
+    <header class="vhead"><div>
+      <div class="eyebrow">Data source</div>
+      <h1>Data file</h1>
+      <p class="lede">The tool runs on the file loaded in this page. It isn't saved anywhere, so it's cleared when the page is closed or reloaded.</p>
+    </div></header>
+    <div class="data-grid">
+      <div class="panel" id="currentSource"></div>
+      <div class="panel">
+        <h2>Load a different file</h2>
+        <label class="drop" id="drop">
+          <input type="file" id="file" accept=".csv,text/csv">
+          <svg aria-hidden="true"><use href="#i-upload"/></svg>
+          <span><b>Choose a CSV file</b> or drop it here</span>
+          <small>Same layout as “History and Current Rates”. In Excel use File › Save As › CSV.</small>
+        </label>
+        <div id="uploadResult" aria-live="polite"></div>
+      </div>
+      <div class="panel wide">
+        <h2>Columns the file needs</h2>
+        <div class="table-wrap"><table class="cols colTable"></table></div>
+        <p class="note">Header names are matched loosely (case, spaces and punctuation don't matter), and blank rows above the header are skipped. Rows with no Ship-To Name and no square footage are treated as <b>rate quotes</b>. All other rows are <b>shipments</b>. Customer pickups (Mode CPU) are left out.</p>
+      </div>
+    </div>
+  </section>
+</main>
+</div>
+
+<div class="tip" id="tip" role="tooltip" hidden></div>
+<div class="toast" id="toast" role="status" hidden></div>
+
+<script src="config.js"></script>
+<script src="geo.js"></script>
+<script src="routes.js"></script>
+<script src="routing.js"></script>
+<script src="model.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
