@@ -23,11 +23,14 @@ FILES
                       Not used by the site, so it can be left off the server.
 
 HOME SCREEN (Lane Quote)
-  Controls (plant, destination, order size, Midwest/All) -> headline with the answer (best mode, $/MSF,
+  Map page (start here): pick a plant, click a destination -> opens its Lane Quote.
+  Lane Quote: controls (plant, destination, order size, Midwest/All) -> headline with the answer (best mode, $/MSF,
   savings, break-even delivered price, order size) -> route map + shipping option cards (truck, rail) ->
   quote details with Copy summary and Print.
 
 MAP ROUTES
+  Both maps zoom (mouse wheel, pinch, +/- buttons) and pan (drag); the corner button resets the view.
+  Rail lines go through the switching city from the data's "Switching City (Rail)" column when there is one.
   Truck: likely path over Interstates and US highways (Interstates preferred). It matched the rate data's
   road miles within ~5% on tested Duke lanes (Chicago, Minneapolis, Kansas City, St. Louis, Wichita, Omaha,
   Des Moines, Detroit, Milwaukee). Rail: shortest path on main-line track of all railroads (not one

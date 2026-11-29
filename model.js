@@ -54,7 +54,8 @@ const COLUMNS = {
   tarp:     { req: false, names: ["tarp", "tarping", "tarpcharge"], label: "Tarp" },
   total:    { req: true,  names: ["freightcost", "totalfreightcost", "total", "rate"], label: "Freight Cost" },
   weight:   { req: false, names: ["shipmenttotalweight", "weight", "totalweight"], label: "Shipment Total Weight" },
-  sqft:     { req: false, names: ["volsqft", "sqft", "squarefeet", "volume"], label: "Vol SQFT" }
+  sqft:     { req: false, names: ["volsqft", "sqft", "squarefeet", "volume"], label: "Vol SQFT" },
+  via:      { req: false, names: ["switchingcityrail", "switchingcity", "switchcity", "railswitchingcity", "via"], label: "Switching City (Rail)" }
 };
 
 function findHeader(rows) {
@@ -122,6 +123,7 @@ function cityVariants(c) {
   if (/^SAINT /.test(c)) v.push(c.replace(/^SAINT /, "ST. "), c.replace(/^SAINT /, "ST "));
   if (/^FT\.? /.test(c)) v.push(c.replace(/^FT\.? /, "FORT "));
   if (/^MT\.? /.test(c)) v.push(c.replace(/^MT\.? /, "MOUNT "));
+  if (/ ST\.? /.test(c)) v.push(c.replace(/ ST\.? /, " SAINT "), c.replace(/ ST\.? /, " ST "));
   return v;
 }
 const geoCache = {};
@@ -220,6 +222,14 @@ function ingest(text) {
     const other = total - base - fscAmt - tarp;
 
     const zip = get(r, "zip");
+    // rail switching city, e.g. "VIA East St. Louis, IL" -> { name: "East St. Louis, IL", ll }
+    let via = null;
+    const viaRaw = get(r, "via").replace(/^\s*via\b[\s:.-]*/i, "").trim();
+    if (viaRaw) {
+      const mm = viaRaw.match(/^(.*?)[,\s]+([A-Za-z]{2}|[A-Za-z ]{4,})$/);
+      const vCity = mm ? cityKey(mm[1]) : cityKey(viaRaw), vSt = mm ? stateCode(mm[2]) : null;
+      via = { name: mm && vSt ? titleCase(vCity) + ", " + vSt : viaRaw, ll: vSt ? locate(vCity, vSt, "") : null };
+    }
     const customer = get(r, "customer"), sqft = toNum(get(r, "sqft"));
     const kind = (!customer && !(sqft > 0)) ? "quote" : "shipment";
     const ll = locate(city, st, zip);
@@ -229,7 +239,7 @@ function ingest(text) {
     if (seen.has(sig)) dupes++; else seen.add(sig);
 
     records.push({
-      plant, mode, kind, carrier: titleCaseCarrier(get(r, "carrier")), customer,
+      plant, mode, kind, carrier: titleCaseCarrier(get(r, "carrier")), customer, via,
       city, st, zip, ll, miles: mi, total, base, fscRate: fscRate > 0 ? fscRate : 0, fscAmt, tarp, tarpListed: tarpIn > 0 ? tarpIn : 0,
       other: Math.abs(other) < 1 ? 0 : other,
       msf: sqft > 0 ? sqft / 1000 : NaN, date: parseDate(get(r, "date"))
@@ -327,7 +337,8 @@ function buildPlant(all, plant) {
 
   // --- rail: this plant's railroad, fitted on that railroad's cars from every plant
   const railroad = rail.length ? [...groupBy(rail, r => r.carrier)].sort((a, b) => b[1].length - a[1].length)[0][0] : null;
-  const rrRows = railroad ? all.filter(r => r.mode === "rail" && r.carrier === railroad) : [];
+  const fam = c => String(c).split(/[\/\s]/)[0].toUpperCase();
+  const rrRows = railroad ? all.filter(r => r.mode === "rail" && fam(r.carrier) === fam(railroad)) : [];
   const railLanes = [];
   for (const [, g] of groupBy(rrRows, r => r.plant + "|" + r.city + "|" + r.st)) railLanes.push({ plant: g[0].plant, city: g[0].city, st: g[0].st, n: g.length, mi: median(g.map(r => r.miles)), cost: median(g.map(r => r.total)) });
   const railFit = railLanes.length >= 3 ? fitLine(railLanes.map(l => [l.mi, l.cost, Math.sqrt(l.n)])) : null;
@@ -381,11 +392,22 @@ function buildPlant(all, plant) {
 
     // rail per car
     if (rl.length && railroad) {
-      const own = rl.filter(r => r.carrier === railroad).length ? rl.filter(r => r.carrier === railroad) : rl;
-      m.railBasis = "history"; m.railCar = median(own.map(r => r.total)); m.railN = own.length; m.railCarrier = own[0].carrier;
+      // every rail move from this plant starts on its railroad; interline carriers ("BNSF/CSX") hand off at the switching city
+      m.railBasis = "history"; m.railCar = median(rl.map(r => r.total)); m.railN = rl.length; m.railCarrier = railroad;
     } else if (railFit && isFinite(m.mi)) { m.railBasis = "model"; m.railCar = railFit.a + railFit.b * m.mi; m.railN = 0; m.railCarrier = railroad; }
     else { m.railBasis = "none"; m.railCar = NaN; m.railN = 0; }
     m.swAuto = m.railBasis === "history" ? 0 : m.swDefault;
+    // rail price by switching route (Direct, VIA Chicago, VIA East St. Louis...)
+    m.railRoutes = [];
+    if (m.railBasis === "history") {
+      for (const [k, g] of groupBy(rl, r => r.via ? r.via.name : "")) {
+        const t = g.map(r => r.total), ds = g.map(r => r.date).filter(Boolean).sort((a, b) => a - b);
+        const carriers = [...new Set(g.map(r => r.carrier))];
+        m.railRoutes.push({ via: k || null, viaLL: g[0].via ? g[0].via.ll : null, n: g.length, car: median(t), lo: Math.min(...t), hi: Math.max(...t), mi: median(g.map(r => r.miles)), carriers, last: ds[ds.length - 1] || null });
+      }
+      m.railRoutes.sort((a, b) => a.car - b.car);
+      m.railMi = median(rl.map(r => r.miles));
+    } else m.railMi = NaN;
     const all = m.rows.map(r => r.date).filter(Boolean).sort((a, b) => a - b);
     m.firstDate = all[0] || null; m.lastDate = all[all.length - 1] || null;
   }
@@ -437,5 +459,5 @@ function carriersForLane(PM, m) {
   return out;
 }
 
-window.Model = { decodeBytes, parseCSV, ingest, buildPlant, quote, carriersForLane, COLUMNS, miles, median, mean, titleCase, STATE_NAMES };
+window.Model = { decodeBytes, parseCSV, ingest, buildPlant, quote, carriersForLane, COLUMNS, miles, median, mean, titleCase, STATE_NAMES, locate };
 })();

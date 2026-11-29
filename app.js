@@ -100,7 +100,18 @@ function basisClass(b) { return b === "quote" ? "quote" : b === "shipment" ? "sh
 function routes(m) {
   const pm = PM();
   if (!pm.origin || !RT) return { road: null, rail: null };
-  return { road: RT.estimate("road", pm.origin, m.ll), rail: pm.railroad ? RT.estimate("rail", pm.origin, m.ll) : null };
+  return { road: RT.estimate("road", pm.origin, m.ll) };
+}
+// rail paths for the map: one per switching route (cheapest first), through the switching city when known
+function railPaths(m) {
+  const pm = PM(); if (!pm.origin || !RT || !pm.railroad) return [];
+  const list = m.railRoutes && m.railRoutes.length ? m.railRoutes.slice(0, 3) : [null];
+  return list.map((r, i) => {
+    let path = null;
+    if (r && r.viaLL) { const a = RT.estimate("rail", pm.origin, r.viaLL), b = RT.estimate("rail", r.viaLL, m.ll); if (a && b) path = { pts: a.pts.concat(b.pts.slice(1)), miles: a.miles + b.miles, offNetStart: a.offNetStart }; }
+    if (!path) path = RT.estimate("rail", pm.origin, m.ll);
+    return path ? { ...path, route: r, primary: i === 0 } : null;
+  }).filter(Boolean);
 }
 function via(r) { const s = RT ? RT.summary(r) : []; return s.length ? s.map(x => x.name).join(" → ") : ""; }
 
@@ -108,7 +119,8 @@ function via(r) { const s = RT ? RT.summary(r) : []; return s.length ? s.map(x =
 function laneFacts(m) {
   const pm = PM(), p = params(), q = M.quote(pm, m, p), rt = routes(m);
   const truckDays = Math.max(1, Math.ceil(m.mi / p.truckMpd));
-  const railMiles = rt.rail ? rt.rail.miles : m.mi * 1.15;
+  const rails = railPaths(m);
+  const railMiles = isFinite(m.railMi) ? m.railMi : rails.length ? rails[0].miles : m.mi * 1.15;
   const railDays = Math.max(1, Math.ceil(p.railDays + railMiles / p.railMpd));
   const hasRail = isFinite(q.rMsf);
   const cars = M.carriersForLane(pm, m).filter(c => !c.est).map(c => ({ ...c, tot: c.base * (1 + p.baseChg) + p.fsc * m.mi + p.tarp })).sort((a, b) => a.tot - b.tot);
@@ -117,7 +129,7 @@ function laneFacts(m) {
     if (m.railBasis === "history") { const t = m.railRows.map(r => r.total * (1 + p.railChg) + q.swn * p.swCharge); rLo = Math.min(...t); rHi = Math.max(...t); }
     else { const e = Math.max(.15, pm.railFit.mape || .2); rLo = q.perCar * (1 - e); rHi = q.perCar * (1 + e); }
   }
-  return { pm, p, q, rt, truckDays, railDays, railMiles, hasRail, cars, rLo, rHi };
+  return { pm, p, q, rt, rails, truckDays, railDays, railMiles, hasRail, cars, rLo, rHi };
 }
 
 /* ---------------------------------------------------------------- render: shell */
@@ -128,6 +140,7 @@ function renderAll() {
   renderControls();
   const v = S.view;
   if (v === "quote") renderQuote();
+  else if (v === "explore") renderExplore();
   else if (v === "carriers") renderCarriers();
   else if (v === "ranking") renderRanking();
   else if (v === "assumptions") renderAssumptions();
@@ -195,10 +208,10 @@ function renderQuote() {
     ["Cost per load", `${fm(q.perTruck.total)}<span class="sub">per truckload</span>`, `${fm(q.perCar)}<span class="sub">per railcar${q.swn ? ", incl. switches" : ""}</span>`, hasR ? `A railcar carries about ${fn(p.msfCar / p.msfTruck, 1)}× a truck` : ""],
     ["Loads needed", `${plural(q.trucks, "truck")}<span class="sub">${fn(p.msfTruck, 1)} MSF each</span>`, `${plural(q.cars, "railcar")}<span class="sub">${fn(p.msfCar, 1)} MSF each${p.noSiding ? ` + ${plural(q.trucks, "local truck")}` : ""}</span>`, ""],
     ["Break-even delivered price", `${fm(p.millNet + q.tMsf, 2)}<span class="sub">per MSF</span>`, `${fm(p.millNet + q.rMsf, 2)}<span class="sub">per MSF</span>`, `For a ${fm(p.millNet, 2)}/MSF mill net`],
-    ["Distance", `${fn(m.mi)} mi<span class="sub">${m.miSource === "est" ? "road miles, estimated" : "road miles from rate data"}</span>`, `~${fn(F.railMiles)} mi<span class="sub">rail corridor, mapped estimate</span>`, ""],
+    ["Distance", `${fn(m.mi)} mi<span class="sub">${m.miSource === "est" ? "road miles, estimated" : "road miles from rate data"}</span>`, isFinite(m.railMi) ? `${fn(m.railMi)} mi<span class="sub">rail miles from rate data</span>` : `~${fn(F.railMiles)} mi<span class="sub">rail corridor, mapped estimate</span>`, ""],
     ["Transit time", `~${plural(F.truckDays, "day")}<span class="sub">at ${fn(p.truckMpd)} mi/day</span>`, `~${plural(F.railDays, "day")}<span class="sub">assumed: ${fn(p.railDays, p.railDays % 1 ? 1 : 0)} terminal days + ${fn(p.railMpd)} mi/day</span>`, hasR && dayGap ? `<b>${dayGap > 0 ? "Truck" : "Rail"} ~${plural(Math.abs(dayGap), "day")} faster</b>` : ""],
     ["Priced from", srcT, srcR, ""],
-    ["Price range", `${fm(q.lo)} – ${fm(q.hi)}<span class="sub">per load, ${m.laneCarriers.length >= 2 ? "across carriers on this lane" : "likely range"}</span>`, `${Math.round(F.rLo) !== Math.round(F.rHi) ? `${fm(F.rLo)} – ${fm(F.rHi)}` : fm(F.rLo)}<span class="sub">per railcar</span>`, ""],
+    [m.railRoutes && m.railRoutes.length ? "Price range & rail routes" : "Price range", `${fm(q.lo)} – ${fm(q.hi)}<span class="sub">per load, ${m.laneCarriers.length >= 2 ? "across carriers on this lane" : "likely range"}</span>`, railRouteCell(m, F), m.railRoutes && m.railRoutes.length > 1 ? `<b>${esc(routeName(m.railRoutes[0]))}</b> is the cheapest switch route` : ""],
     ["Cost build-up", `<div class="parts">${tParts.map(([n, v, c]) => `<span><i style="background:${c}"></i>${n}${n === "Fuel surcharge" ? ` (${fm(p.fsc, 2)}/mi)` : ""}<b>${fm(v)}</b></span>`).join("")}${F.cars.length ? `<span style="color:var(--muted)">Lowest on lane: ${esc(F.cars[0].name)}<b>${fm(F.cars[0].tot)}</b></span>` : ""}</div>`,
       `<div class="parts"><span><i style="background:var(--rail)"></i>Rail rate per car<b>${fm(railRate)}</b></span><span><i style="background:var(--fuel)"></i>Switches (${q.swn} × ${fm(p.swCharge)})<b>${fm(q.swn * p.swCharge)}</b></span><span><i style="background:var(--tarp)"></i>Last mile${p.noSiding ? "" : " (customer has siding)"}<b>${fm(q.last)}</b></span></div>`, `Truck per load, rail per car. Last mile is for the whole order.`],
     ["", `<div class="cell-actions"><a class="btn ghost small" href="#carriers">Compare ${m.laneCarriers.length ? plural(m.laneCarriers.length, "carrier") : "carriers"} ${icon("i-arrow")}</a></div>`, `<div class="cell-actions"><a class="btn ghost small" href="#assumptions">Rail assumptions ${icon("i-arrow")}</a></div>`, ""]
@@ -212,13 +225,25 @@ function renderQuote() {
   $("cmpNote").textContent = hasR ? "The cheaper option is highlighted. Estimates from the loaded rate data; actual rates vary by carrier and timing." : "Estimates from the loaded rate data.";
 
   // ---- routes beside the map
-  const vR = via(rt.road), vRl = rt.rail;
+  const vR = via(rt.road);
   $("routeNotes").innerHTML = (rt.road ? `<div class="rn"><span class="sw"></span><div><b>Truck route (est.)</b> ≈ ${fn(rt.road.miles)} mi${vR ? `<span class="via">via ${esc(vR)}</span>` : ""}</div></div>` : "") +
-    (vRl && hasR ? `<div class="rn"><span class="sw rail"></span><div><b>Rail corridor (est.)</b> ≈ ${fn(vRl.miles)} mi<span class="via">along main-line track${vRl.offNetStart > 5 ? `; the nearest main line is ${fn(vRl.offNetStart)} mi from the plant` : ""}</span></div></div>` : "") +
+    (hasR ? F.rails.map(r => `<div class="rn"><span class="sw rail${r.primary ? "" : " alt"}"></span><div><b>Rail${r.route ? " " + esc(routeName(r.route)) : ""} (est.)</b> ≈ ${fn(r.miles)} mi mapped${r.route ? ` · ${fm(r.route.car)}/car` : ""}<span class="via">along main-line track${r.offNetStart > 5 ? `; nearest main line is ${fn(r.offNetStart)} mi from the plant` : ""}</span></div></div>`).join("") : "") +
     `<p class="note">Drawn from the Interstate/US-highway and main-line rail networks for the map only. Costs use the road miles in the rate data.</p>`;
 
   renderQuoteDetails(m, F);
   drawMap(m, F);
+}
+
+const routeName = r => r.via ? "VIA " + r.via : "Direct";
+// rail price for each switching route on this lane (per car and per MSF of the order)
+function railRouteCell(m, F) {
+  const { p, q } = F;
+  if (!m.railRoutes || !m.railRoutes.length) return `${Math.round(F.rLo) !== Math.round(F.rHi) ? `${fm(F.rLo)} – ${fm(F.rHi)}` : fm(F.rLo)}<span class="sub">per railcar, estimated range</span>`;
+  const rows = m.railRoutes.map((r, i) => {
+    const car = r.car * (1 + p.railChg) + q.swn * p.swCharge, msf = (car * q.cars + q.last) / p.order;
+    return `<div class="rroute${i === 0 && m.railRoutes.length > 1 ? " best" : ""}"><div><b>${esc(routeName(r))}</b><span class="sub">${plural(r.n, "rate")}${r.lo !== r.hi ? ` · ${fm(r.lo)}–${fm(r.hi)}` : ""} · ${fn(r.mi)} rail mi${r.carriers && r.carriers.length ? " · " + esc(r.carriers.join(", ")) : ""}</span></div><div class="rp">${fm(car)}<span class="sub">/car · ${fm(msf, 2)}/MSF</span></div></div>`;
+  }).join("");
+  return `<div class="rroutes">${rows}</div>${m.railRoutes.length > 1 ? `<span class="sub">The rail price above is the median across all routes.</span>` : ""}`;
 }
 
 function renderQuoteDetails(m, F) {
@@ -241,6 +266,7 @@ function summaryText() {
   L.push("");
   L.push(`Truck: ${fm(q.tMsf, 2)}/MSF · ${fm(q.perTruck.total)} per load (base ${fm(q.perTruck.base)} + fuel ${fm(q.perTruck.fsc)} + tarp ${fm(q.perTruck.tarp)}) · ${fm(q.tTot)} order · ~${plural(F.truckDays, "day")} · priced from ${m.basis === "model" ? "estimate" : basisText(m)}`);
   if (F.hasRail) L.push(`Rail (${pm.railroad}): ${fm(q.rMsf, 2)}/MSF · ${fm(q.perCar)} per car · ${fm(q.rTot)} order · ~${plural(F.railDays, "day")} (assumed) · ${m.railBasis === "history" ? `from ${plural(m.railN, "car")} shipped` : "rough estimate"}`);
+  if (F.hasRail && m.railRoutes && m.railRoutes.length) L.push("Rail by switch route: " + m.railRoutes.map(r => `${routeName(r)} ${fm(r.car * (1 + p.railChg) + q.swn * p.swCharge)}/car`).join("; ") + ".");
   L.push("");
   if (F.hasRail) L.push(`${q.cheaper === "rail" ? "Rail" : "Truck"} is cheaper by ${fm(Math.abs(q.tMsf - q.rMsf), 2)}/MSF (${fm(Math.abs(q.tMsf - q.rMsf) * p.order)} on this order).`);
   L.push(`Break-even delivered price for a ${fm(p.millNet, 2)}/MSF mill net: ${fm(q.breakEven, 2)}/MSF.`);
@@ -269,82 +295,161 @@ function pin(parent, x, y, k, fill, label, anchorRight, vb) {
   return g;
 }
 
-function drawMap(sel, F) {
-  const svg = $("map"), pm = PM(), p = F.p, vis = visibleMarkets(), rt = F.rt;
-  svg.innerHTML = "";
-  if (!window.GEO) return;
-  const o = pm.origin ? proj(pm.origin[0], pm.origin[1]) : null;
-  const d = proj(sel.ll[0], sel.ll[1]);
-  // bounds: the lane (route + ends) or every market shown
-  let pts = [];
-  if (S.fit === "lane") {
-    pts.push(d); if (o) pts.push(o);
-    for (const r of [rt.road, rt.rail]) if (r) for (let i = 0; i < r.pts.length; i += 3) pts.push(proj(r.pts[i][1], r.pts[i][0]));
-  } else { pts = vis.map(m => proj(m.ll[0], m.ll[1])); if (o) pts.push(o); }
+/* ---------------- interactive maps (wheel / pinch / buttons to zoom, drag to move) ---------------- */
+const MAPS = {
+  quote:   { id: "map",  ar: 1.55, vb: null, def: null, key: "", wired: false },
+  explore: { id: "emap", ar: 1.75, vb: null, def: null, key: "", wired: false, hover: null }
+};
+function fitBox(pts, ar) {
+  if (!pts.length) pts = [[0, 0], [975, 610]];
   let x0 = Math.min(...pts.map(q => q[0])), x1 = Math.max(...pts.map(q => q[0])), y0 = Math.min(...pts.map(q => q[1])), y1 = Math.max(...pts.map(q => q[1]));
   let w = Math.max(x1 - x0, 140), h = Math.max(y1 - y0, 100);
   const padX = w * .12 + 30, padY = h * .14 + 34; x0 -= padX + (w - (x1 - x0)) / 2; y0 -= padY + (h - (y1 - y0)) / 2; w += padX * 2; h += padY * 2;
-  const AR = 1.55;
-  if (w / h > AR) { const nh = w / AR; y0 -= (nh - h) / 2; h = nh; } else { const nw = h * AR; x0 -= (nw - w) / 2; w = nw; }
-  const pxW = svg.getBoundingClientRect().width || 800;
-  svg.setAttribute("viewBox", `${x0.toFixed(1)} ${y0.toFixed(1)} ${w.toFixed(1)} ${h.toFixed(1)}`);
-  const k = w / pxW; // user units per screen pixel
-  const inView = (x, y) => x > x0 && x < x0 + w && y > y0 && y < y0 + h;
+  if (w / h > ar) { const nh = w / ar; y0 -= (nh - h) / 2; h = nh; } else { const nw = h * ar; x0 -= (nw - w) / 2; w = nw; }
+  return [x0, y0, w, h];
+}
+const curVB = st => st.vb || st.def;
+function frame(st) { if (st.raf) return; st.raf = requestAnimationFrame(() => { st.raf = 0; if (st.redraw) st.redraw(); }); }
+function zoomAt(st, p, f) {
+  const v = curVB(st); if (!v) return;
+  const w = Math.min(1500, Math.max(45, v[2] * f)); f = w / v[2];
+  st.vb = [p[0] - (p[0] - v[0]) * f, p[1] - (p[1] - v[1]) * f, w, v[3] * f];
+  frame(st);
+}
+function panBy(st, dx, dy) {
+  const v = curVB(st); let x = v[0] + dx, y = v[1] + dy;
+  const cx = Math.min(1100, Math.max(-125, x + v[2] / 2)), cy = Math.min(720, Math.max(-110, y + v[3] / 2)); // keep the US in reach
+  st.vb = [cx - v[2] / 2, cy - v[3] / 2, v[2], v[3]]; frame(st);
+}
+function wireMap(st) {
+  if (st.wired) return; st.wired = true;
+  const svg = $(st.id), wrap = svg.parentElement;
+  const ctl = document.createElement("div"); ctl.className = "map-ctl";
+  ctl.innerHTML = `<button type="button" data-z="in" aria-label="Zoom in" title="Zoom in">+</button><button type="button" data-z="out" aria-label="Zoom out" title="Zoom out">−</button><button type="button" data-z="reset" aria-label="Reset view" title="Reset view"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>`;
+  wrap.appendChild(ctl);
+  const hint = document.createElement("div"); hint.className = "map-hint"; hint.textContent = "Scroll or pinch to zoom · drag to move"; wrap.appendChild(hint);
+  ctl.addEventListener("click", e => {
+    const b = e.target.closest("button"); if (!b) return; const v = curVB(st), c = [v[0] + v[2] / 2, v[1] + v[3] / 2];
+    if (b.dataset.z === "in") zoomAt(st, c, 1 / 1.6); else if (b.dataset.z === "out") zoomAt(st, c, 1.6); else { st.vb = null; frame(st); }
+  });
+  const toUnits = (cx, cy) => { const r = svg.getBoundingClientRect(), v = curVB(st); return [v[0] + (cx - r.left) / r.width * v[2], v[1] + (cy - r.top) / r.height * v[3]]; };
+  svg.addEventListener("wheel", e => { e.preventDefault(); const d = e.deltaMode ? e.deltaY * 33 : e.deltaY; zoomAt(st, toUnits(e.clientX, e.clientY), Math.exp(Math.max(-.6, Math.min(.6, d * .0016)))); }, { passive: false });
+  const ptr = new Map(); let moved = 0, pinch = 0;
+  svg.addEventListener("pointerdown", e => {
+    if (e.pointerType === "mouse" && e.button !== 0) return;
+    ptr.set(e.pointerId, [e.clientX, e.clientY]); if (ptr.size === 1) moved = 0;
+    if (ptr.size === 2) { const [a, b] = [...ptr.values()]; pinch = Math.hypot(a[0] - b[0], a[1] - b[1]); }
+  });
+  addEventListener("pointermove", e => {
+    if (!ptr.has(e.pointerId)) return;
+    const prev = ptr.get(e.pointerId); ptr.set(e.pointerId, [e.clientX, e.clientY]);
+    if (ptr.size === 1) {
+      const dx = e.clientX - prev[0], dy = e.clientY - prev[1]; moved += Math.abs(dx) + Math.abs(dy);
+      if (moved < 5) return;
+      const r = svg.getBoundingClientRect(), v = curVB(st);
+      svg.classList.add("dragging"); tip(); panBy(st, -dx / r.width * v[2], -dy / r.height * v[3]);
+    } else if (ptr.size === 2 && pinch) {
+      const [a, b] = [...ptr.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]);
+      if (d > 0) { zoomAt(st, toUnits((a[0] + b[0]) / 2, (a[1] + b[1]) / 2), pinch / d); pinch = d; moved += 10; }
+    }
+  });
+  const up = e => { if (!ptr.delete(e.pointerId)) return; if (ptr.size < 2) pinch = 0; if (!ptr.size) svg.classList.remove("dragging"); };
+  addEventListener("pointerup", up); addEventListener("pointercancel", up);
+  // a drag shouldn't count as a click on whatever is under the pointer
+  svg.addEventListener("click", e => { if (moved >= 5) { e.stopPropagation(); e.preventDefault(); moved = 0; } }, true);
+}
 
-  const rs = regionStates();
-  const gs = el("g", {}, svg);
-  for (const st in GEO.states) el("path", { d: GEO.states[st], class: "state" + (rs && rs.includes(st) ? " in" : "") }, gs);
-  for (const st in ST_LABEL) { const [x, y] = proj(...ST_LABEL[st]); if (inView(x, y)) el("text", { x, y, class: "stlabel", "text-anchor": "middle", "font-size": 11 * k }, gs).textContent = st; }
+/* draws one map. o = { key, sel, markets, fitPts, routes:[{pts, cls}], vias:[{ll, label}], onPick(m), pickText, hoverRoute } */
+function renderMap(st, o) {
+  const svg = $(st.id), pm = PM(), p = params();
+  if (!window.GEO || !svg) return;
+  wireMap(st);
+  if (st.key !== o.key) { st.key = o.key; st.vb = null; }
+  const rect = svg.getBoundingClientRect(); if (rect.width && rect.height) st.ar = rect.width / rect.height; // fit the box the map actually has
+  st.def = fitBox(o.fitPts, st.ar);
+  st.redraw = () => renderMap(st, o);
+  const [x0, y0, w, h] = curVB(st);
+  const pxW = svg.getBoundingClientRect().width || 800, k = w / pxW, zoom = st.def[2] / w;
+  svg.innerHTML = "";
+  svg.setAttribute("viewBox", `${x0.toFixed(2)} ${y0.toFixed(2)} ${w.toFixed(2)} ${h.toFixed(2)}`);
+  const inView = (x, y) => x > x0 - 20 * k && x < x0 + w + 20 * k && y > y0 - 20 * k && y < y0 + h + 20 * k;
 
-  // estimated routes (rail under truck)
+  const rs = regionStates(), gs = el("g", {}, svg);
+  for (const s in GEO.states) el("path", { d: GEO.states[s], class: "state" + (rs && rs.includes(s) ? " in" : "") }, gs);
+  for (const s in ST_LABEL) { const [x, y] = proj(...ST_LABEL[s]); if (inView(x, y)) el("text", { x, y, class: "stlabel", "text-anchor": "middle", "font-size": 11 * k }, gs).textContent = s; }
+
   const rg = el("g", {}, svg);
-  if (rt.rail && F.hasRail) { const dd = pathOf(rt.rail.pts); el("path", { d: dd, class: "route casing" }, rg); el("path", { d: dd, class: "route rail" }, rg); }
-  if (rt.road) { const dd = pathOf(rt.road.pts); el("path", { d: dd, class: "route casing" }, rg); el("path", { d: dd, class: "route truck" }, rg); }
-  if (!rt.road && o) el("path", { d: `M${o[0]},${o[1]}L${d[0]},${d[1]}`, class: "route truck" }, rg);
+  const routes = (o.routes || []).concat(o.hoverRoute ? [o.hoverRoute] : []);
+  for (const r of routes.filter(r => r.cls.includes("rail"))) { const d = pathOf(r.pts); el("path", { d, class: "route casing" }, rg); el("path", { d, class: "route " + r.cls }, rg); }
+  for (const r of routes.filter(r => !r.cls.includes("rail"))) { const d = pathOf(r.pts); el("path", { d, class: "route casing" }, rg); el("path", { d, class: "route " + r.cls }, rg); }
 
-  // other markets (the selected one gets a pin instead)
-  const cg = el("g", {}, svg);
-  const rOf = m => (m.pop ? 3.5 + Math.sqrt(m.pop) * 3.2 : (m.basis === "model" ? 3.4 : 3 + Math.min(2.6, Math.sqrt(m.rows.length) / 4))) * k;
-  const placed = [[d[0] - 12 * k, d[1] - 30 * k, d[0] + (sel.name.length * 8 + 16) * k, d[1] + 2 * k]];
-  if (o) placed.push([o[0] - (pm.label.length * 8 + 30) * k, o[1] - 30 * k, o[0] + 12 * k, o[1] + 2 * k]);
-  const others = vis.filter(m => m.id !== sel.id).map(m => ({ m, xy: proj(m.ll[0], m.ll[1]) })).filter(z => inView(...z.xy));
+  const o0 = pm.origin ? proj(pm.origin[0], pm.origin[1]) : null, d0 = o.sel ? proj(o.sel.ll[0], o.sel.ll[1]) : null;
+  const rOf = m => (m.pop ? 3.5 + Math.sqrt(m.pop) * 3.2 : (m.basis === "model" ? 3.4 : 3 + Math.min(2.6, Math.sqrt(m.rows.length) / 4))) * k * Math.min(1.6, Math.sqrt(zoom));
+  const placed = [];
+  if (d0) placed.push([d0[0] - 12 * k, d0[1] - 30 * k, d0[0] + (o.sel.name.length * 8 + 16) * k, d0[1] + 2 * k]);
+  if (o0) placed.push([o0[0] - (pm.label.length * 8 + 30) * k, o0[1] - 30 * k, o0[0] + (pm.label.length * 8 + 30) * k, o0[1] + 2 * k]);
+  const vias = (o.vias || []).filter(v => v.ll).map(v => ({ ...v, xy: proj(v.ll[0], v.ll[1]) }));
+  for (const v of vias) placed.push([v.xy[0] - 6 * k, v.xy[1] - 6 * k, v.xy[0] + (v.label.length * 7.2 + 12) * k, v.xy[1] + 6 * k]);
+  const others = o.markets.filter(m => !o.sel || m.id !== o.sel.id).map(m => ({ m, xy: proj(m.ll[0], m.ll[1]) })).filter(z => inView(...z.xy));
   for (const { m, xy } of others) { const r = rOf(m) + 1.5 * k; placed.push([xy[0] - r, xy[1] - r, xy[0] + r, xy[1] + r]); }
-  const labelOrder = others.slice().sort((a, b) => b.m.key - a.m.key || (b.m.pop || 0) - (a.m.pop || 0) || b.m.rows.length - a.m.rows.length);
-  const labels = new Map();
-  for (const { m, xy: [x, y] } of labelOrder) {
+  const labels = new Map(), cap = Math.min(90, Math.round(24 * Math.max(1, zoom)));
+  for (const { m, xy: [x, y] } of others.slice().sort((a, b) => (b.m.id === st.hover) - (a.m.id === st.hover) || b.m.key - a.m.key || (b.m.pop || 0) - (a.m.pop || 0) || b.m.rows.length - a.m.rows.length)) {
     const r = rOf(m), text = m.name.split(",")[0], tw = text.length * 7 * k, th = 13 * k, gap = r + 4 * k;
     const opts = [[x + gap, y + 4 * k, "start"], [x - gap, y + 4 * k, "end"], [x, y - gap - 2 * k, "middle"], [x, y + gap + 10 * k, "middle"]];
     const boxOf = ([lx, ly, an]) => { const bx0 = an === "start" ? lx : an === "end" ? lx - tw : lx - tw / 2; return [bx0, ly - th + 3 * k, bx0 + tw, ly + 3 * k]; };
-    const pick = opts.find(o2 => { const b2 = boxOf(o2); return !placed.some(b => !(b2[2] < b[0] || b2[0] > b[2] || b2[3] < b[1] || b2[1] > b[3])); });
+    const pick = opts.find(q => { const b2 = boxOf(q); return !placed.some(b => !(b2[2] < b[0] || b2[0] > b[2] || b2[3] < b[1] || b2[1] > b[3])); });
     if (pick) { placed.push(boxOf(pick)); labels.set(m.id, [pick[0], pick[1], pick[2], text]); }
-    if (labels.size > 24) break;
+    if (labels.size >= cap) break;
   }
+  const cg = el("g", {}, svg);
   for (const { m, xy: [x, y] } of others.sort((a, b) => rOf(b.m) - rOf(a.m))) {
     const qq = M.quote(pm, m, p), r = rOf(m), col = qq.cheaper === "rail" ? "var(--rail)" : "var(--truck)";
-    const g = el("g", { class: "city" + (m.key ? " key" : "") + (m.basis === "model" ? " est" : ""), tabindex: 0, role: "button", "aria-label": `${m.name}: ${fm(qq.best, 2)} per MSF. Select this market.` }, cg);
+    const g = el("g", { class: "city" + (m.key ? " key" : "") + (m.basis === "model" ? " est" : "") + (m.id === st.hover ? " hov" : ""), tabindex: 0, role: "button", "aria-label": `${m.name}: ${fm(qq.best, 2)} per MSF. ${o.pickText || "Select this market"}.` }, cg);
     if (m.key) el("circle", { class: "ring", cx: x, cy: y, r: r + 3.5 * k }, g);
-    const dot = el("circle", { cx: x, cy: y, r, fill: col, "fill-opacity": .78 }, g);
+    const dot = el("circle", { cx: x, cy: y, r, fill: col, "fill-opacity": .8 }, g);
     if (m.basis === "model") dot.style.stroke = col;
     const L = labels.get(m.id);
     if (L) el("text", { x: L[0], y: L[1], "text-anchor": L[2], "font-size": 12 * k, "stroke-width": 3.5 * k }, g).textContent = L[3];
-    const tipHtml = `<b>${esc(m.name)}</b><br>Truck ${fm(qq.tMsf, 2)}/MSF${isFinite(qq.rMsf) ? ` · Rail ${fm(qq.rMsf, 2)}/MSF` : ""}<br>${fn(m.mi)} mi · ${m.basis === "model" ? "estimate" : basisText(m)}<br><i>Click to select</i>`;
-    g.addEventListener("mouseenter", e => tip(tipHtml, e)); g.addEventListener("mousemove", e => tip(null, e)); g.addEventListener("mouseleave", () => tip());
-    g.addEventListener("click", () => { tip(); selectMarket(m.id); });
-    g.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); selectMarket(m.id); } });
+    const tipHtml = `<b>${esc(m.name)}</b><br>Truck ${fm(qq.tMsf, 2)}/MSF${isFinite(qq.rMsf) ? ` · Rail ${fm(qq.rMsf, 2)}/MSF` : ""}<br>${fn(m.mi)} road mi · ${m.basis === "model" ? "estimate" : basisText(m)}<br><i>${o.pickText || "Click to select"}</i>`;
+    g.addEventListener("mouseenter", e => { tip(tipHtml, e); if (o.onHover) o.onHover(m); });
+    g.addEventListener("mousemove", e => tip(null, e)); g.addEventListener("mouseleave", () => tip());
+    g.addEventListener("click", () => { tip(); o.onPick(m); });
+    g.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); o.onPick(m); } });
+    g.addEventListener("focus", () => { if (o.onHover) o.onHover(m); });
   }
-  // pins on top
-  const leftOfDest = o && d[0] < o[0];
-  const vb = [x0, y0, w, h];
-  if (o) pin(svg, o[0], o[1], k, "var(--pin-o)", pm.label, !leftOfDest, vb);
-  pin(svg, d[0], d[1], k, "var(--pin-d)", sel.name, leftOfDest, vb);
+  // switching cities
+  for (const v of vias) {
+    const g = el("g", { class: "via" }, svg), s = 6 * k;
+    el("rect", { x: v.xy[0] - s / 2, y: v.xy[1] - s / 2, width: s, height: s, transform: `rotate(45 ${v.xy[0]} ${v.xy[1]})` }, g);
+    el("text", { x: v.xy[0] + 8 * k, y: v.xy[1] + 4 * k, "font-size": 11.5 * k, "stroke-width": 3.5 * k }, g).textContent = v.label;
+  }
+  const vb = [x0, y0, w, h], leftOfDest = o0 && d0 && d0[0] < o0[0];
+  if (o0) pin(svg, o0[0], o0[1], k, "var(--pin-o)", pm.label, !!leftOfDest, vb);
+  if (d0) pin(svg, d0[0], d0[1], k, "var(--pin-d)", o.sel.name, !!leftOfDest, vb);
+  $(st.id).parentElement.querySelector(".map-ctl [data-z=reset]").classList.toggle("on", !!st.vb);
+}
 
-  $("mapLegend").innerHTML = `
-    <span><svg viewBox="0 0 20 26"><path d="M10 25C8 19 1 15 1 9a9 9 0 1 1 18 0c0 6-7 10-9 16z" fill="var(--pin-o)"/></svg>Origin plant</span>
-    <span><svg viewBox="0 0 20 26"><path d="M10 25C8 19 1 15 1 9a9 9 0 1 1 18 0c0 6-7 10-9 16z" fill="var(--pin-d)"/></svg>Destination</span>
+const PIN_SVG = c => `<svg viewBox="0 0 20 26"><path d="M10 25C8 19 1 15 1 9a9 9 0 1 1 18 0c0 6-7 10-9 16z" fill="${c}"/></svg>`;
+function legendHTML(withRoutes) {
+  return `<span>${PIN_SVG("var(--pin-o)")}Origin plant</span>${withRoutes ? `<span>${PIN_SVG("var(--pin-d)")}Destination</span>
     <span><i class="line" style="border-color:var(--truck)"></i>Truck route (est.)</span>
-    <span><i class="line" style="border-color:var(--rail);border-top-style:dashed"></i>Rail corridor (est.)</span>
+    <span><i class="line" style="border-color:var(--rail);border-top-style:dashed"></i>Rail route (est.)</span><span><i class="dia"></i>Rail switching city</span>` : ""}
     <span><i style="background:var(--truck)"></i>Truck cheaper</span><span><i style="background:var(--rail)"></i>Rail cheaper</span>
     <span><i style="border:2px solid var(--muted)"></i>Hollow: no rate data</span><span><i style="border:1.5px dashed var(--ink)"></i>Proposal target</span>`;
+}
+
+function drawMap(sel, F) {
+  const st = MAPS.quote, pm = PM();
+  const fitPts = [proj(sel.ll[0], sel.ll[1])];
+  if (pm.origin) fitPts.push(proj(pm.origin[0], pm.origin[1]));
+  if (S.fit === "lane") { for (const r of [F.rt.road, ...F.rails]) if (r) for (let i = 0; i < r.pts.length; i += 3) fitPts.push(proj(r.pts[i][1], r.pts[i][0])); }
+  else for (const m of visibleMarkets()) fitPts.push(proj(m.ll[0], m.ll[1]));
+  const routesList = [];
+  if (F.hasRail) F.rails.forEach(r => routesList.push({ pts: r.pts, cls: "rail" + (r.primary ? "" : " alt") }));
+  if (F.rt.road) routesList.push({ pts: F.rt.road.pts, cls: "truck" });
+  const vias = F.hasRail ? F.rails.filter(r => r.route && r.route.viaLL).map(r => ({ ll: r.route.viaLL, label: "Switch: " + r.route.via.split(",")[0] })) : [];
+  renderMap(st, { key: [S.plant, sel.id, S.fit, S.region].join("|"), sel, markets: visibleMarkets(), fitPts, routes: routesList, vias, onPick: m => selectMarket(m.id) });
+  $("mapLegend").innerHTML = legendHTML(true);
   document.querySelectorAll("#fitSeg button").forEach(b => b.setAttribute("aria-checked", b.dataset.fit === S.fit));
 }
 function tip(html, e) {
@@ -357,6 +462,42 @@ function tip(html, e) {
 function selectMarket(id) { S.marketId = id; S.showEst = null; renderAll(); }
 let toastT;
 function toast(msg) { const t = $("toast"); t.textContent = msg; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => t.hidden = true, 2600); }
+
+/* ---------------------------------------------------------------- render: map page */
+function previewHTML(m) {
+  const pm = PM();
+  if (!m) return `<h2>Destination</h2><p class="note">Point at a destination to compare truck and rail here. Click or tap it to open the full lane quote.</p>
+    <p class="note"><b>${fn(visibleMarkets().length)}</b> destinations shown for ${esc(pm.label)}. Larger dots are bigger metro areas; dashed rings mark proposal target markets.</p>`;
+  const F = laneFacts(m), { q, p } = F;
+  const bar = (cls, v, max, win) => `<div class="mb ${cls}${win ? " win" : ""}"><div class="tr"><div style="width:${(v / max * 100).toFixed(1)}%"></div></div><span>${fm(v, 2)}</span></div>`;
+  const max = Math.max(q.tMsf, F.hasRail ? q.rMsf : 0);
+  return `<div class="kicker">${esc(pm.label)} →</div><h2 style="margin-bottom:4px">${esc(m.name)}</h2>
+    <div class="facts" style="margin:0 0 14px">${m.key ? `<span class="fact key">Target market</span>` : ""}<span class="fact"><b>${fn(m.mi)}</b> road mi</span></div>
+    <div class="pv-row"><span>Truck $/MSF</span>${bar("t", q.tMsf, max, q.cheaper === "truck" && F.hasRail)}</div>
+    <div class="pv-row"><span>Rail $/MSF</span>${F.hasRail ? bar("r" + (m.railBasis === "model" ? " est" : ""), q.rMsf, max, q.cheaper === "rail") : `<span class="note" style="margin:0">No rail for this plant</span>`}</div>
+    ${F.hasRail ? `<p class="pv-verdict"><b>${q.cheaper === "rail" ? "Rail" : "Truck"}</b> is cheaper by <b>${fm(Math.abs(q.tMsf - q.rMsf), 2)}/MSF</b> on a ${fn(p.order)} MSF order.</p>` : ""}
+    <dl class="qd"><dt>Break-even price</dt><dd>${fm(q.breakEven, 2)}/MSF</dd><dt>Truck priced from</dt><dd>${m.basis === "model" ? "Estimate" : basisText(m)}</dd>
+      ${F.hasRail ? `<dt>Rail priced from</dt><dd>${m.railBasis === "history" ? plural(m.railN, "rate") : "Estimate"}</dd>` : ""}
+      ${m.railRoutes && m.railRoutes.length ? `<dt>Rail routes</dt><dd>${m.railRoutes.map(r => esc(routeName(r))).join(", ")}</dd>` : ""}</dl>
+    <button class="btn block" type="button" id="xOpen" style="margin-top:16px;width:100%">Open lane quote ${icon("i-arrow")}</button>`;
+}
+function openLane(id) { S.marketId = id; S.showEst = null; location.hash = "#quote"; }
+function renderExplore() {
+  const pm = PM(), st = MAPS.explore;
+  $("xPlant").innerHTML = plantList().map(p => `<button type="button" role="radio" aria-checked="${p === S.plant}" data-plant="${esc(p)}">${esc(C.plants[p] ? C.plants[p].label : p)}</button>`).join("");
+  $("xRegion").innerHTML = Object.keys(C.regions).map(r => `<button type="button" role="radio" aria-checked="${r === S.region}" data-region="${esc(r)}">${esc(r)}</button>`).join("");
+  const vis = visibleMarkets();
+  $("xDest").innerHTML = `<option value="">Choose a destination…</option>` + vis.slice().sort((a, b) => a.name.localeCompare(b.name)).map(x => `<option value="${esc(x.id)}">${esc(x.name)}</option>`).join("");
+  const fitPts = vis.map(m => proj(m.ll[0], m.ll[1])); if (pm.origin) fitPts.push(proj(pm.origin[0], pm.origin[1]));
+  const hov = vis.find(m => m.id === st.hover) || null;
+  const hoverRoute = hov && pm.origin && RT ? (() => { const r = RT.estimate("road", pm.origin, hov.ll); return r ? { pts: r.pts, cls: "truck preview" } : null; })() : null;
+  renderMap(st, { key: [S.plant, S.region].join("|"), sel: null, markets: vis, fitPts, hoverRoute, pickText: "Click to open the lane quote",
+    onPick: m => openLane(m.id),
+    onHover: m => { if (st.hover === m.id) return; st.hover = m.id; showPreview(m); renderExplore(); } });
+  $("eLegend").innerHTML = legendHTML(false) + `<span><i class="line" style="border-color:var(--truck);opacity:.6"></i>Truck route of the destination you point at</span>`;
+  if (!hov) showPreview(null);
+}
+function showPreview(m) { $("xPreview").innerHTML = previewHTML(m); const b = $("xOpen"); if (b) b.onclick = () => openLane(m.id); }
 
 /* ---------------------------------------------------------------- render: carriers */
 function renderCarriers() {
@@ -458,7 +599,8 @@ function renderMethod() {
     ${rf ? `<div class="formula">Cost per car ≈ ${fm(rf.a)} + ${fm(rf.b, 3)} × miles</div>
     <p>Fitted to ${plural(rf.n, "rail lane")} on ${esc(pm.railroad)} from every plant. This fit is rough (R² ${rf.r2.toFixed(2)}, average error ${pct(rf.mape)}). Where ${esc(pm.label)} has actually shipped railcars to a market, the median actual cost per car is used instead.</p>
     <p>${railHist.length ? `Rail history in this region: ${railHist.map(m => `${esc(m.name)} (${plural(m.railN, "car")}, ${fm(m.railCar)}/car)`).join("; ")}.` : "No rail history in this region."}</p>
-    <p>Switch charges (${fm(p.swCharge)} per switch) are added for cities the railroad is assumed not to reach directly. Both the charge and the city list are placeholders.</p>`
+    <p><b>Switch routes:</b> the file's “Switching City (Rail)” column (e.g. “VIA Chicago, IL”) says where a car is handed to another railroad. Rail rates to a market are grouped by switch route, and the Lane Quote shows each route's price per car and per MSF, cheapest first. The headline rail price is the median across all routes. Those rates already include the interline switch, so no extra switch charge is added.</p>
+    <p>For markets with no rail rates, switch charges (${fm(p.swCharge)} per switch) are added for cities the railroad is assumed not to reach directly. Both the charge and the city list are placeholders.</p>`
       : `<p>${esc(pm.label)} has no rail shipments in this data file, so rail isn't shown.</p>`}
   </div>
   <div class="panel"><h2>Delivered price</h2>
@@ -505,7 +647,7 @@ function renderDataView() {
 }
 function renderColTables() {
   const html = `<thead><tr><th>Column</th><th>Needed?</th><th>Used for</th></tr></thead><tbody>` + [
-    ["plant", "Origin plant (matched to config.js)"], ["mode", "TL = truck, RAIL = rail, CPU = customer pickup (left out)"], ["carrier", "Carrier comparison"],
+    ["plant", "Origin plant (matched to config.js)"], ["mode", "TL = truck, RAIL = rail, CPU = customer pickup (left out)"], ["via", "Rail switching city, e.g. “VIA Chicago, IL”. Rail prices are shown per switch route; blank = direct"], ["carrier", "Carrier comparison"],
     ["city", "Destination city"], ["state", "Destination state (full name or code; common misspellings fixed)"], ["zip", "Places a city on the map when its name isn't recognised"],
     ["miles", "Road miles"], ["base", "Line-haul base rate per load"], ["fsc", "Fuel surcharge per mile"], ["tarp", "Tarping charge per load"], ["total", "Total freight cost per load"],
     ["date", "Date ranges and the current fuel surcharge"], ["customer", "Blank = rate quote, filled = shipment"], ["sqft", "MSF per truck / railcar (÷ 1,000)"], ["weight", "Not used yet"]
@@ -527,7 +669,7 @@ async function loadFromWelcome(file) {
     if (f.report.fatal) { out.innerHTML = `<div class="msg err"><b>This file can't be used.</b> ${esc(f.report.fatal)}</div>`; return; }
     useText(f.text, { name: file.name, loadedAt: new Date() });
     out.innerHTML = ""; $("file0").value = "";
-    if (!location.hash || location.hash === "#data") location.hash = "#quote"; else { route(); }
+    if (!location.hash || location.hash === "#data") location.hash = "#explore"; else { route(); }
     renderAll();
     toast(`Loaded ${file.name}: ${fn(S.report.used)} rows`);
   } catch (e) { out.innerHTML = `<div class="msg err"><b>Couldn't load the file.</b> ${esc(e.message)}</div>`; }
@@ -554,14 +696,14 @@ async function previewFile(file) {
 }
 
 /* ---------------------------------------------------------------- routing + events */
-const VIEWS = ["quote", "carriers", "ranking", "assumptions", "method", "data"];
+const VIEWS = ["explore", "quote", "carriers", "ranking", "assumptions", "method", "data"];
 function route() {
-  const v = (location.hash || "#quote").slice(1);
-  S.view = VIEWS.includes(v) ? v : "quote";
+  const v = (location.hash || "#explore").slice(1);
+  S.view = VIEWS.includes(v) ? v : "explore";
   for (const id of VIEWS) $("view-" + id).hidden = id !== S.view;
   document.querySelectorAll(".nav a").forEach(a => { if (a.dataset.view === S.view && S.report) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); });
   document.title = S.report ? `${$("view-" + S.view).dataset.title} · Duke Freight Map` : "Load data · Duke Freight Map";
-  $("controls").classList.toggle("hide", S.view === "data");
+  $("controls").classList.toggle("hide", S.view === "data" || S.view === "explore");
   $("sidebar").classList.remove("open"); $("menuBtn").setAttribute("aria-expanded", "false");
 }
 function wireDrop(dropId, inputId, handler) {
@@ -576,6 +718,10 @@ function wire() {
   $("menuBtn").addEventListener("click", () => { const o = $("sidebar").classList.toggle("open"); $("menuBtn").setAttribute("aria-expanded", o); });
   $("plant").addEventListener("change", e => { const name = (market() || {}).name; S.plant = e.target.value; const m = PM().markets.find(x => x.name === name); S.marketId = m ? m.id : null; S.showEst = null; renderAll(); });
   $("region").addEventListener("click", e => { const b = e.target.closest("button[data-region]"); if (!b) return; S.region = b.dataset.region; renderAll(); });
+  $("xPlant").addEventListener("click", e => { const b = e.target.closest("button[data-plant]"); if (!b) return; const name = (market() || {}).name; S.plant = b.dataset.plant; const m = PM().markets.find(x => x.name === name); S.marketId = m ? m.id : null; MAPS.explore.hover = null; renderAll(); });
+  $("xRegion").addEventListener("click", e => { const b = e.target.closest("button[data-region]"); if (!b) return; S.region = b.dataset.region; MAPS.explore.hover = null; renderAll(); });
+  $("xDest").addEventListener("change", e => { if (e.target.value) openLane(e.target.value); });
+  $("emap").addEventListener("mouseleave", () => { if (MAPS.explore.hover) { MAPS.explore.hover = null; renderExplore(); } });
   $("fitSeg").addEventListener("click", e => { const b = e.target.closest("button[data-fit]"); if (!b) return; S.fit = b.dataset.fit; renderAll(); });
   $("dest").addEventListener("change", e => selectMarket(e.target.value));
   $("order").addEventListener("input", e => { const v = parseFloat(e.target.value); if (v > 0) { S.order = v; renderAll(); } });
@@ -595,7 +741,7 @@ function wire() {
   $("printBtn").addEventListener("click", () => window.print());
   wireDrop("drop0", "file0", loadFromWelcome);
   wireDrop("drop", "file", previewFile);
-  let rt; addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(() => { if (S.view === "quote" && S.report) renderQuote(); }, 150); });
+  let rt; addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(() => { if (S.view === "quote" && S.report) renderQuote(); if (S.view === "explore" && S.report) renderExplore(); }, 150); });
 }
 
 boot();

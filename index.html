@@ -29,7 +29,7 @@
 <!-- ============================== SIDEBAR (navigation only) ============================== -->
 <aside class="sidebar" id="sidebar">
   <div class="brand">
-    <a class="logo" href="#quote" aria-label="Duke Freight Map home">
+    <a class="logo" href="#explore" aria-label="Duke Freight Map home">
       <img id="logo" alt="American Gypsum" hidden>
       <span class="wordmark" id="wordmark">American Gypsum</span>
     </a>
@@ -38,6 +38,7 @@
   </div>
   <div class="side-body" id="sideBody">
     <nav class="nav" aria-label="Sections">
+      <a href="#explore" data-view="explore"><svg viewBox="0 0 24 24"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2zm0 0v14m6-12v14"/></svg>Map</a>
       <a href="#quote" data-view="quote"><svg viewBox="0 0 24 24"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>Lane Quote</a>
       <a href="#carriers" data-view="carriers"><svg viewBox="0 0 24 24"><path d="M4 6h10M4 12h16M4 18h7"/></svg>Carriers</a>
       <a href="#ranking" data-view="ranking"><svg viewBox="0 0 24 24"><path d="M5 20V10m7 10V4m7 16v-7"/></svg>Market Ranking</a>
@@ -81,7 +82,27 @@
     <a class="source" id="sourceBox" href="#data"></a>
   </section>
 
-  <!-- Lane Quote (home) -->
+  <!-- Map: choose a plant, click a destination to open its lane quote -->
+  <section class="view" id="view-explore" data-title="Map" hidden>
+    <header class="page-head"><div>
+      <h1>Choose a lane</h1>
+      <p class="lede">Pick the origin plant, then click any destination on the map to open its lane quote. Scroll or pinch to zoom, and drag to move around.</p>
+    </div></header>
+    <section class="panel explore-bar" aria-label="Map options">
+      <div class="field"><span id="xPlantLabel">1. Origin plant</span><div class="seg wrapseg" id="xPlant" role="radiogroup" aria-labelledby="xPlantLabel"></div></div>
+      <div class="field"><span id="xRegionLabel">Destinations shown</span><div class="seg" id="xRegion" role="radiogroup" aria-labelledby="xRegionLabel"></div></div>
+      <label class="field grow"><span>2. Destination (click the map, or pick here)</span><span class="ctl-in"><svg aria-hidden="true"><use href="#i-pin"/></svg><select id="xDest"></select></span></label>
+    </section>
+    <div class="explore-grid">
+      <section class="panel map-panel">
+        <div class="map-wrap"><svg id="emap" role="img" aria-label="Map of destination markets. Select one to open its lane quote."></svg></div>
+        <div class="map-legend" id="eLegend"></div>
+      </section>
+      <aside class="panel preview" id="xPreview" aria-live="polite"></aside>
+    </div>
+  </section>
+
+  <!-- Lane Quote -->
   <section class="view" id="view-quote" data-title="Lane Quote" hidden>
     <header class="page-head">
       <div>
