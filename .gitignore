@@ -1,9 +1,1 @@
-# Client freight data is confidential: never commit it.
-*.csv
-*.xlsx
-*.xls
-# Prototype map image built from client rate data
-prototype/co_truck_map.png
 .DS_Store
-# Prototype HTML has carrier names/rate indexes hard-coded (client data)
-prototype/midwest_freight_map.html

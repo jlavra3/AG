@@ -7,9 +7,9 @@ to Midwest markets, calculated from the client's "History and Current Rates" CSV
 |---|---|
 | `/` (root) | **v2**, the current site. No data on the server: the user loads the CSV in the browser each visit. See `README.txt`. |
 | `v1-server-data/` | v1: same model, reads `rates.csv` from the server folder (the CSV is not in this repo). |
-| `prototype/` | Original prototype script (`rate_model.py`). The prototype HTML is left out because it has client carrier rates written into it. |
+| `prototype/` | Original prototype: `midwest_freight_map.html`, `rate_model.py`, Colorado lane table and map. |
+| `data/` | The client's "History and Current Rates" export (load this CSV into the v2 site). |
 | `tools/build_net.py` | Rebuilds `routes.js` (road + rail networks for map routing) from Natural Earth 10m data. |
 
-**Data is not in this repository.** CSV/Excel files are blocked by `.gitignore` because they contain confidential
-carrier names and rates. To run the site, serve the root folder (e.g. `python3 -m http.server`) and load the CSV
-on the start screen.
+**Data:** `data/History_and_Current_Rates.csv` is the client export (also copied to `v1-server-data/rates.csv`,
+which v1 reads). To run v2, serve the root folder (e.g. `python3 -m http.server`) and load the CSV on the start screen.

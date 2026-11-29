@@ -1,0 +1,371 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Duke Midwest Freight Map</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: control strip on top, map left + quote panel right, then carrier bars, market ranking, assumptions. Truck = slate blue, rail = oxide. */
+:root{
+  --bg:#f3f4f1; --panel:#ffffff; --ink:#1c2220; --muted:#5d6763; --line:#d8dcd7; --land:#e6e8e2; --land-line:#c3c8c1; --water:#f3f4f1;
+  --truck:#2f5d8a; --truck-soft:#2f5d8a1f; --rail:#a2532a; --rail-soft:#a2532a1f; --key:#1c2220; --good:#2f7a4f; --warn:#a36b12;
+  --display:"Barlow Condensed","Arial Narrow",Arial,sans-serif; --body:"Barlow","Helvetica Neue",Arial,sans-serif; --mono:"IBM Plex Mono",ui-monospace,Menlo,monospace;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#141817; --panel:#1c2120; --ink:#e7ebe8; --muted:#9aa49f; --line:#323a37; --land:#232a28; --land-line:#3d4643; --water:#141817;
+  --truck:#7fa8d6; --truck-soft:#7fa8d626; --rail:#e08b5c; --rail-soft:#e08b5c26; --key:#e7ebe8; --good:#6fc193; --warn:#e0a84a; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#141817; --panel:#1c2120; --ink:#e7ebe8; --muted:#9aa49f; --line:#323a37; --land:#232a28; --land-line:#3d4643; --water:#141817;
+  --truck:#7fa8d6; --truck-soft:#7fa8d626; --rail:#e08b5c; --rail-soft:#e08b5c26; --key:#e7ebe8; --good:#6fc193; --warn:#e0a84a; color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:15px;line-height:1.45;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:20px 48px}
+.wrap{max-width:1240px;margin:0 auto;display:flex;flex-direction:column;gap:20px}
+header h1{font-family:var(--display);font-weight:700;font-size:clamp(28px,4vw,40px);letter-spacing:.01em;margin:0;text-wrap:balance;line-height:1.05}
+header p{margin:6px 0 0;color:var(--muted);max-width:75ch}
+.label{font-family:var(--display);font-weight:600;text-transform:uppercase;letter-spacing:.08em;font-size:12.5px;color:var(--muted)}
+.num{font-family:var(--mono);font-variant-numeric:tabular-nums}
+.controls{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:14px}
+.field{display:flex;flex-direction:column;gap:4px;min-width:0}
+select,input[type=number]{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:8px 10px;width:100%}
+select:focus-visible,input:focus-visible,button:focus-visible,tr:focus-visible{outline:2px solid var(--truck);outline-offset:2px}
+.hint{font-size:12.5px;color:var(--muted)}
+.main{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:20px;align-items:start}
+@media (max-width:860px){.main{grid-template-columns:1fr}}
+.mapbox{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:10px;min-width:0}
+svg{display:block;width:100%;height:auto}
+.state{fill:var(--land);stroke:var(--land-line);stroke-width:1}
+.stlabel{fill:var(--muted);opacity:.55;font-family:var(--display);font-size:13px;letter-spacing:.12em}
+.city{cursor:pointer}
+.city circle{stroke:var(--panel);stroke-width:1.5}
+.city text{font-family:var(--body);font-size:12.5px;fill:var(--ink);paint-order:stroke;stroke:var(--land);stroke-width:3px}
+.city.key text{font-weight:600;font-size:14px}
+.city.sel circle{stroke:var(--ink);stroke-width:2.5}
+.legend text{font-size:12px;fill:var(--muted)}
+.panel{display:flex;flex-direction:column;gap:14px;min-width:0}
+.lane{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap}
+.lane h2{font-family:var(--display);font-size:28px;margin:0;font-weight:700}
+.modes{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media (max-width:420px){.modes{grid-template-columns:1fr}}
+.mode{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:14px;display:flex;flex-direction:column;gap:6px;position:relative}
+.mode.win{border-color:currentColor}
+.mode.truck{color:var(--truck)} .mode.rail{color:var(--rail)}
+.mode .k{color:var(--muted);font-size:13px}
+.mode .big{font-family:var(--mono);font-size:30px;font-weight:500;color:var(--ink);line-height:1.1}
+.mode .big small{font-size:14px;color:var(--muted)}
+.mode dl{margin:4px 0 0;display:grid;grid-template-columns:auto 1fr;gap:3px 10px;color:var(--ink);font-size:13.5px}
+.mode dt{color:var(--muted)} .mode dd{margin:0;text-align:right;font-family:var(--mono);font-variant-numeric:tabular-nums}
+.pill{display:inline-block;font-family:var(--display);font-weight:600;letter-spacing:.06em;text-transform:uppercase;font-size:11.5px;padding:2px 8px;border-radius:99px;background:currentColor}
+.pill span{color:var(--panel)}
+.verdict{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:14px;display:flex;flex-direction:column;gap:6px}
+.verdict b{font-family:var(--mono);font-weight:500}
+.hist{font-size:13px;color:var(--muted)}
+section.card{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:16px;display:flex;flex-direction:column;gap:10px;min-width:0}
+section.card h3{font-family:var(--display);font-size:22px;margin:0;font-weight:700;text-wrap:balance}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px;min-width:720px}
+th{font-family:var(--display);font-weight:600;text-transform:uppercase;letter-spacing:.06em;font-size:12px;color:var(--muted);text-align:right;padding:6px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:right;font-family:var(--mono);font-variant-numeric:tabular-nums;white-space:nowrap}
+td:first-child{font-family:var(--body);font-weight:500}
+tbody tr{cursor:pointer} tbody tr:hover{background:var(--truck-soft)} tbody tr.sel{background:var(--truck-soft)}
+.tag{font-family:var(--display);font-size:11px;letter-spacing:.06em;text-transform:uppercase;border:1px solid var(--line);border-radius:4px;padding:0 5px;margin-left:6px;color:var(--muted)}
+.tag.key{border-color:var(--ink);color:var(--ink)}
+.c-truck{color:var(--truck)} .c-rail{color:var(--rail)}
+.two{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:20px;align-items:start}
+@media (max-width:860px){.two{grid-template-columns:1fr}}
+.assume{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
+.check{display:flex;gap:8px;align-items:center}
+.notes{color:var(--muted);font-size:13.5px;max-width:95ch}
+.notes p{margin:0 0 6px}
+.bars text{font-size:12.5px;fill:var(--ink)} .bars .mut{fill:var(--muted)}
+@media (prefers-reduced-motion:no-preference){.route{transition:d .3s}}
+</style>
+
+</head>
+<body>
+<div class="wrap">
+<header>
+  <div class="label">American Gypsum · Sales logistics tool prototype</div>
+  <h1>Duke Midwest Freight Map</h1>
+  <p>Estimated delivered freight from the Duke, OK plant to Midwest markets, truck against rail, with rates fitted to 18,049 shipments from May 1 to Jul 14, 2025. Pick a market on the map or in the table.</p>
+</header>
+
+<div class="controls">
+  <div class="field"><label class="label" for="origin">Origin plant</label>
+    <select id="origin"><option value="duke">Duke, OK (Site 401)</option><option disabled>Gypsum, CO (later)</option><option disabled>Albuquerque, NM (later)</option></select></div>
+  <div class="field"><label class="label" for="dest">Destination</label><select id="dest"></select></div>
+  <div class="field"><label class="label" for="order">Order size (MSF)</label><input id="order" type="number" min="10" step="10" value="500"><span class="hint">500 MSF ≈ 18 trucks or 5 railcars</span></div>
+  <div class="field"><label class="label" for="carrier">Truck carrier</label><select id="carrier"></select></div>
+</div>
+
+<div class="main">
+  <div class="mapbox"><svg id="map" viewBox="0 0 760 800" role="img" aria-label="Map of Midwest markets with routes from Duke, Oklahoma"></svg></div>
+  <div class="panel">
+    <div class="lane"><h2 id="laneName">Duke → Chicago</h2><span class="hist num" id="laneMiles"></span></div>
+    <div class="modes">
+      <div class="mode truck" id="mTruck">
+        <div><span class="pill"><span>Truck · 53′ flatbed</span></span></div>
+        <div class="big" id="tMsf"></div>
+        <div class="k" id="tLoad"></div>
+        <dl id="tDl"></dl>
+      </div>
+      <div class="mode rail" id="mRail">
+        <div><span class="pill"><span>Rail · BNSF boxcar</span></span></div>
+        <div class="big" id="rMsf"></div>
+        <div class="k" id="rLoad"></div>
+        <dl id="rDl"></dl>
+      </div>
+    </div>
+    <div class="verdict" id="verdict"></div>
+  </div>
+</div>
+
+<div class="two">
+  <section class="card">
+    <h3 id="carTitle">Truck cost by carrier</h3>
+    <div class="hint">Each carrier's rate index on Duke's Midwest lanes (KS, MO, NE, IA, SD, WI) applied to this lane. Grey bars: that carrier has never run a load this long in the data.</div>
+    <svg id="bars" class="bars" viewBox="0 0 560 420" role="img" aria-label="Estimated truck cost per load by carrier"></svg>
+  </section>
+  <section class="card">
+    <h3>Assumptions you can change</h3>
+    <div class="assume">
+      <div class="field"><label class="label" for="millnet">Target mill net ($/MSF)</label><input id="millnet" type="number" step="1" value="226.08"><span class="hint">Default: Eagle's FY2026 wallboard average net sales price</span></div>
+      <div class="field"><label class="label" for="tAdj">Truck rate change (%)</label><input id="tAdj" type="number" step="1" value="0"><span class="hint">Use for fuel or market moves vs. 2025</span></div>
+      <div class="field"><label class="label" for="rAdj">Rail rate change (%)</label><input id="rAdj" type="number" step="1" value="0"></div>
+      <div class="field"><label class="label" for="sw">Switch charge per railcar ($)</label><input id="sw" type="number" step="25" value="450"><span class="hint">Placeholder. Ask logistics for the real BNSF interline figure.</span></div>
+      <div class="field"><label class="label" for="swn">Railroad switches on this lane</label><input id="swn" type="number" min="0" step="1" value="0"><span class="hint">Pre-filled by whether BNSF reaches the city (assumed)</span></div>
+      <div class="field"><label class="label" for="carMsf">MSF per railcar</label><input id="carMsf" type="number" step="1" value="114"><span class="hint">Avg of 409 rail loads: 113.7</span></div>
+      <div class="field"><label class="label" for="truckMsf">MSF per truck</label><input id="truckMsf" type="number" step="0.5" value="28"><span class="hint">Avg of Duke's Midwest loads: 28.0</span></div>
+      <div class="field"><label class="label" for="siding">Last mile</label><label class="check"><input id="siding" type="checkbox"> Customer has no rail siding</label><span class="hint">Adds a local truck per 28 MSF at $537 (avg Colorado load under 50 mi)</span></div>
+    </div>
+  </section>
+</div>
+
+<section class="card">
+  <h3>Market ranking for this order</h3>
+  <div class="hint">Sorted by the cheaper mode's freight per MSF. Break-even price is the delivered price needed to hit the target mill net. Metro population is approximate (2020 Census) and is only a rough demand signal.</div>
+  <div class="scroll"><table id="rank"><thead><tr>
+    <th>Market</th><th>Road mi</th><th class="c-truck">Truck $/MSF</th><th class="c-rail">Rail $/MSF</th><th>Cheaper</th><th>Rail saves</th><th>Break-even delivered $/MSF</th><th>Metro pop.</th><th>2025 history</th>
+  </tr></thead><tbody></tbody></table></div>
+</section>
+
+<section class="card notes">
+  <h3>How the estimates work</h3>
+  <p><b>Truck:</b> rate per load = $795 + $1.687 × road miles, fitted to 379 Duke truckloads into Midwest states (average error about 12%). Each carrier's estimate multiplies that by its own average ratio of paid rate to model on those lanes. Midwest lanes ran about 10% above Duke's southern lanes per mile, probably because return loads are scarcer.</p>
+  <p><b>Rail:</b> rate per car = $4,862 + $3.175 × miles, fitted to 193 BNSF railcars from all plants. This fit is rough (R² 0.35). Duke's two cars to Butler, WI (Milwaukee area) cost $11,087 each, well above the model, which is why off-BNSF cities carry switch charges here.</p>
+  <p><b>Miles:</b> Duke's actual truck miles where the data has them (Kansas City, Omaha, Des Moines, St. Louis area, Milwaukee area). Elsewhere, straight-line distance × 1.18, the road-to-straight-line ratio measured on 11 Duke lanes. Routes on the map are schematic. Railroad access per city is our assumption; confirm it with the client.</p>
+</section>
+</div>
+
+<script>
+const DUKE={name:"Duke, OK",lat:34.664,lon:-99.568};
+// key = proposal target market. miles = Duke's actual 2025 truck miles where available. sw = assumed off-BNSF switches.
+const MARKETS=[
+ {id:"chi",name:"Chicago, IL",lat:41.88,lon:-87.63,key:1,pop:9.62,sw:0,lx:10,ly:16},
+ {id:"msp",name:"Minneapolis–St. Paul, MN",lat:44.98,lon:-93.27,key:1,pop:3.69,sw:0,lx:-12,ly:-12,anchor:"end"},
+ {id:"mke",name:"Milwaukee, WI",lat:43.04,lon:-87.91,key:1,pop:1.57,sw:1,miles:1025,hist:{n:2,rate:2270,rail:11087,railMsf:91.3},lx:10,ly:-8},
+ {id:"stl",name:"St. Louis, MO",lat:38.63,lon:-90.20,pop:2.82,sw:0,miles:655,hist:{n:3,rate:1997},lx:10,ly:16},
+ {id:"mkc",name:"Kansas City, MO–KS",lat:39.10,lon:-94.58,pop:2.19,sw:0,miles:486,hist:{n:57,rate:1728},lx:-10,ly:18,anchor:"end"},
+ {id:"ind",name:"Indianapolis, IN",lat:39.77,lon:-86.16,pop:2.11,sw:1,lx:-4,ly:-14,anchor:"end"},
+ {id:"oma",name:"Omaha, NE",lat:41.26,lon:-95.94,pop:0.97,sw:0,miles:595,hist:{n:21,rate:1928},lx:-10,ly:-8,anchor:"end"},
+ {id:"dsm",name:"Des Moines, IA",lat:41.59,lon:-93.62,pop:0.71,sw:1,miles:681,hist:{n:6,rate:1929},lx:-10,ly:-8,anchor:"end"},
+ {id:"msn",name:"Madison, WI",lat:43.07,lon:-89.40,pop:0.68,sw:1,lx:-10,ly:-8,anchor:"end"},
+ {id:"pia",name:"Peoria, IL",lat:40.69,lon:-89.59,pop:0.40,sw:0,lx:-10,ly:16,anchor:"end"},
+ {id:"qc",name:"Quad Cities, IA–IL",lat:41.52,lon:-90.58,pop:0.38,sw:0,lx:6,ly:18},
+ {id:"rfd",name:"Rockford, IL",lat:42.27,lon:-89.09,pop:0.34,sw:1,lx:10,ly:-6},
+ {id:"grb",name:"Green Bay, WI",lat:44.51,lon:-88.01,pop:0.33,sw:1,lx:10,ly:4},
+ {id:"cid",name:"Cedar Rapids, IA",lat:41.98,lon:-91.67,pop:0.27,sw:1,lx:-10,ly:-8,anchor:"end"},
+ {id:"rst",name:"Rochester, MN",lat:44.02,lon:-92.46,pop:0.23,sw:1,lx:10,ly:14},
+ {id:"spi",name:"Springfield, IL",lat:39.80,lon:-89.64,pop:0.21,sw:1,lx:-9,ly:4,anchor:"end"}
+];
+// index = avg paid / model on Duke Midwest lanes (>= 8 loads); maxMi = longest load this carrier ran from Duke
+const CARRIERS=[
+ {name:"Plew Valley Transport",n:14,idx:.831,maxMi:486},
+ {name:"Red Rider Services",n:9,idx:.856,maxMi:976},
+ {name:"P&S Transportation",n:74,idx:.910,maxMi:995},
+ {name:"Prime Inc",n:46,idx:.928,maxMi:707},
+ {name:"TMC (Annett Holdings)",n:9,idx:.946,maxMi:830},
+ {name:"Ball and Sons Trucking",n:12,idx:.959,maxMi:296},
+ {name:"Hinz Trucking",n:18,idx:.969,maxMi:1025},
+ {name:"Tennessee Freight",n:12,idx:.972,maxMi:1131},
+ {name:"Intercity Direct",n:39,idx:.998,maxMi:1055},
+ {name:"Rowdy Logistics",n:14,idx:1.086,maxMi:999},
+ {name:"Paul Transportation",n:78,idx:1.095,maxMi:973},
+ {name:"System Transportation",n:11,idx:1.095,maxMi:598},
+ {name:"Maverick Logistics",n:27,idx:1.253,maxMi:1072}
+];
+const TRUCK={a:795,b:1.687}, RAIL={a:4862,b:3.175}, CIRC=1.183, LOCAL_TRUCK=537;
+
+const $=id=>document.getElementById(id);
+const fm=(v,d=0)=>(v<0?"−$":"$")+Math.abs(v).toLocaleString("en-US",{minimumFractionDigits:d,maximumFractionDigits:d});
+const toR=x=>x*Math.PI/180;
+function hav(a,b){const dl=toR(b.lat-a.lat),dn=toR(b.lon-a.lon);const h=Math.sin(dl/2)**2+Math.cos(toR(a.lat))*Math.cos(toR(b.lat))*Math.sin(dn/2)**2;return 3958.8*2*Math.asin(Math.sqrt(h));}
+MARKETS.forEach(m=>{m.mi=m.miles||Math.round(hav(DUKE,m)*CIRC);m.est=!m.miles;});
+
+const S={dest:"chi",carrier:-1,swOverride:{}};
+function num(id,def){const v=parseFloat($(id).value);return isFinite(v)?v:def;}
+function params(){return{order:Math.max(1,num("order",500)),millnet:num("millnet",226.08),tAdj:num("tAdj",0)/100,rAdj:num("rAdj",0)/100,sw:num("sw",450),carMsf:Math.max(1,num("carMsf",114)),truckMsf:Math.max(1,num("truckMsf",28)),siding:$("siding").checked};}
+function quote(m,p,cIdx){
+  const idx=cIdx==null?1:cIdx;
+  const perTruck=(TRUCK.a+TRUCK.b*m.mi)*idx*(1+p.tAdj);
+  const trucks=Math.ceil(p.order/p.truckMsf);
+  const tTot=perTruck*trucks;
+  const swn=S.swOverride[m.id]!=null?S.swOverride[m.id]:m.sw;
+  const perCar=(RAIL.a+RAIL.b*m.mi)*(1+p.rAdj)+swn*p.sw;
+  const cars=Math.ceil(p.order/p.carMsf);
+  const last=p.siding?Math.ceil(p.order/p.truckMsf)*LOCAL_TRUCK:0;
+  const rTot=perCar*cars+last;
+  return{perTruck,trucks,tTot,tMsf:tTot/p.order,perCar,cars,swn,last,rTot,rMsf:rTot/p.order,days:Math.max(1,Math.ceil(m.mi/500))};
+}
+
+/* ---------- map ---------- */
+const VB={w:760,h:800}, LON0=-101.2, LON1=-84.6, LAT1=47.2, K=Math.cos(toR(40.5));
+const SC=VB.w/((LON1-LON0)*K);
+const px=(lon,lat)=>[(lon-LON0)*K*SC,(LAT1-lat)*SC];
+const STATES={
+ OK:[[-103,37],[-94.62,37],[-94.43,35.39],[-94.48,33.64],[-95.6,33.9],[-96.6,33.85],[-97.2,33.75],[-97.95,33.9],[-98.5,34.1],[-99.2,34.3],[-99.7,34.4],[-100,34.56],[-100,36.5],[-103,36.5]],
+ TX:[[-103.04,36.5],[-100,36.5],[-100,34.56],[-99.7,34.4],[-99.2,34.3],[-98.5,34.1],[-97.95,33.9],[-97.2,33.75],[-96.6,33.85],[-95.6,33.9],[-94.48,33.64],[-94.04,33.55],[-94.04,31],[-103.04,31]],
+ KS:[[-102.05,40],[-95.31,40],[-94.9,39.7],[-94.6,39.1],[-94.62,37],[-102.04,37]],
+ NE:[[-104.05,43],[-98.5,43],[-97.5,42.85],[-96.6,42.5],[-96.4,42],[-96,41.5],[-95.9,41],[-95.77,40.58],[-95.31,40],[-102.05,40],[-102.05,41],[-104.05,41]],
+ SD:[[-104.05,45.94],[-96.56,45.94],[-96.45,45.3],[-96.45,43.5],[-96.6,42.5],[-97.5,42.85],[-98.5,43],[-104.05,43]],
+ ND:[[-104.05,49],[-97.23,49],[-96.8,47],[-96.56,45.94],[-104.05,45.94]],
+ MN:[[-97.23,49],[-95.15,49],[-95.15,49.38],[-94.8,49.3],[-94.6,48.7],[-93.3,48.6],[-92,48.3],[-90,48.1],[-89.5,48],[-92.1,46.75],[-92.3,46],[-92.8,45.6],[-92.75,45],[-92.3,44.5],[-91.3,43.8],[-91.2,43.5],[-96.45,43.5],[-96.45,45.3],[-96.56,45.94],[-96.8,47]],
+ IA:[[-96.45,43.5],[-91.2,43.5],[-91.1,42.7],[-90.6,42.4],[-90.15,42],[-90.4,41.5],[-91,41.2],[-91.1,40.7],[-91.4,40.4],[-91.7,40.6],[-95.77,40.58],[-95.9,41],[-96,41.5],[-96.4,42],[-96.6,42.5]],
+ MO:[[-95.77,40.58],[-91.7,40.6],[-91.4,40.4],[-91,39.8],[-90.7,39.3],[-90.2,38.9],[-90.2,38.6],[-89.6,37.9],[-89.5,37.3],[-89.1,36.95],[-89.5,36.5],[-89.7,36],[-90.4,36],[-90.15,36.5],[-94.62,36.5],[-94.62,37],[-94.6,39.1],[-94.9,39.7],[-95.31,40]],
+ AR:[[-94.62,36.5],[-90.15,36.5],[-90.4,36],[-89.7,36],[-90.1,35.1],[-90.6,34.5],[-91.2,33.5],[-91.15,33],[-94.04,33],[-94.04,33.55],[-94.48,33.64],[-94.43,35.39]],
+ IL:[[-90.6,42.5],[-87.8,42.5],[-87.53,41.7],[-87.53,39.35],[-87.6,38.9],[-87.9,38.3],[-88.05,37.8],[-88.1,37.5],[-88.5,37.1],[-89.1,36.95],[-89.5,37.3],[-89.6,37.9],[-90.2,38.6],[-90.2,38.9],[-90.7,39.3],[-91,39.8],[-91.4,40.4],[-91.1,40.7],[-91,41.2],[-90.4,41.5],[-90.15,42],[-90.6,42.4]],
+ WI:[[-92.8,45.6],[-92.3,46],[-92.1,46.75],[-90.4,46.6],[-89.1,46.15],[-88.1,45.8],[-87.6,45.1],[-87,45.25],[-87.6,44.3],[-87.7,43.75],[-87.9,43.04],[-87.8,42.5],[-90.6,42.5],[-91.1,42.7],[-91.2,43.5],[-91.3,43.8],[-92.3,44.5],[-92.75,45]],
+ IN:[[-87.53,41.76],[-84.8,41.76],[-84.82,39.1],[-85.4,38.7],[-86,38],[-86.7,37.9],[-87.6,37.95],[-88.05,37.8],[-87.9,38.3],[-87.6,38.9],[-87.53,39.35]],
+ MI:[[-86.8,41.76],[-83.45,41.73],[-83.1,42.3],[-82.5,42.6],[-82.4,43],[-82.6,43.9],[-83.4,44],[-83.3,44.9],[-84.6,45.85],[-85,45.4],[-85.6,45],[-86.25,44.6],[-86.5,43.6],[-86.2,42.8],[-86.6,42]],
+ MIU:[[-90.4,46.6],[-88,47.1],[-87.6,46.5],[-85,46.75],[-84.5,46.5],[-84.6,45.95],[-85.5,46.1],[-86.6,45.9],[-87.6,45.1],[-88.1,45.8],[-89.1,46.15]],
+ KY:[[-89.5,36.5],[-83.7,36.6],[-82.6,38.2],[-83.6,38.65],[-84.82,39.1],[-85.4,38.7],[-86,38],[-86.7,37.9],[-87.6,37.95],[-88.05,37.8],[-88.1,37.5],[-88.5,37.1],[-89.1,36.95]],
+ TN:[[-89.5,36.5],[-81.7,36.6],[-84.3,35],[-90.3,35],[-90.1,35.1],[-89.7,36]],
+ OH:[[-84.8,41.76],[-80.5,42],[-80.5,40.6],[-82.6,38.4],[-83.6,38.65],[-84.82,39.1]],
+ MS:[[-90.3,35],[-88.2,35],[-88.1,31],[-91.6,31],[-91.15,33],[-91.2,33.5],[-90.6,34.5],[-90.1,35.1]],
+ LA:[[-94.04,33],[-91.15,33],[-91.6,31],[-94.04,31]],
+ AL:[[-88.2,35],[-85.6,35],[-85,31],[-88.1,31]],
+ CO:[[-109.05,41],[-102.05,41],[-102.05,37],[-109.05,37]],
+ NM:[[-109.05,37],[-103,37],[-103.04,32],[-109.05,32]],
+ WY:[[-111.05,45],[-104.05,45],[-104.05,41],[-111.05,41]],
+ MT:[[-116,49],[-104.05,49],[-104.05,45],[-111.05,45]]
+};
+const STLAB={OK:[-97.3,35.6],KS:[-98.4,38.5],NE:[-99.6,41.6],SD:[-99.6,44.4],MN:[-94.6,46.3],IA:[-93.6,42.6],MO:[-92.6,37.8],AR:[-92.4,34.9],IL:[-89.1,39.0],WI:[-89.9,44.9],IN:[-86.3,40.3],MI:[-84.7,43.3],TX:[-100.6,33.9],KY:[-85.3,37.4],TN:[-87.2,35.6]};
+const SVGNS="http://www.w3.org/2000/svg";
+function el(tag,attrs,parent){const e=document.createElementNS(SVGNS,tag);for(const k in attrs)e.setAttribute(k,attrs[k]);if(parent)parent.appendChild(e);return e;}
+const map=$("map");
+function drawBase(){
+  map.innerHTML="";
+  const clip=el("clipPath",{id:"frame"},el("defs",{},map));el("rect",{x:0,y:0,width:VB.w,height:VB.h,rx:6},clip);
+  const g=el("g",{"clip-path":"url(#frame)"},map);
+  el("rect",{x:0,y:0,width:VB.w,height:VB.h,fill:"var(--water)"},g);
+  for(const k in STATES){const d="M"+STATES[k].map(p=>px(p[0],p[1]).map(v=>v.toFixed(1)).join(",")).join("L")+"Z";el("path",{d,class:"state"},g);}
+  for(const k in STLAB){const[x,y]=px(...STLAB[k]);const t=el("text",{x,y,class:"stlabel","text-anchor":"middle"},g);t.textContent=k;}
+  el("g",{id:"routes"},g); el("g",{id:"cities"},g);
+  // origin
+  const [ox,oy]=px(DUKE.lon,DUKE.lat);
+  const og=el("g",{},g);
+  el("rect",{x:ox-8,y:oy-8,width:16,height:16,transform:`rotate(45 ${ox} ${oy})`,fill:"var(--ink)"},og);
+  const ot=el("text",{x:ox+14,y:oy+5,"font-family":"var(--display)","font-size":"16","font-weight":"700",fill:"var(--ink)"},og);ot.textContent="Duke, OK plant";
+  // legend
+  const lg=el("g",{class:"legend",transform:`translate(22,30)`},g);
+  el("rect",{x:-6,y:-16,width:250,height:92,rx:6,fill:"var(--panel)",stroke:"var(--line)"},lg);
+  el("line",{x1:0,y1:0,x2:34,y2:0,stroke:"var(--truck)","stroke-width":3},lg);el("text",{x:42,y:4},lg).textContent="Truck (schematic route)";
+  el("line",{x1:0,y1:22,x2:34,y2:22,stroke:"var(--rail)","stroke-width":3,"stroke-dasharray":"7 5"},lg);el("text",{x:42,y:26},lg).textContent="Rail (schematic route)";
+  el("circle",{cx:17,cy:48,r:7,fill:"none",stroke:"var(--ink)","stroke-width":2},lg);el("text",{x:42,y:52},lg).textContent="Dot size: metro population";
+}
+function draw(){
+  const p=params();
+  const rg=$("routes"),cg=$("cities");rg.innerHTML="";cg.innerHTML="";
+  const m=MARKETS.find(x=>x.id===S.dest);
+  const [ox,oy]=px(DUKE.lon,DUKE.lat),[dx,dy]=px(m.lon,m.lat);
+  const mx=(ox+dx)/2,my=(oy+dy)/2,nx=-(dy-oy),ny=dx-ox,L=Math.hypot(nx,ny)||1,off=0.12*Math.hypot(dx-ox,dy-oy);
+  el("path",{class:"route",d:`M${ox},${oy} Q${mx+nx/L*off},${my+ny/L*off} ${dx},${dy}`,fill:"none",stroke:"var(--truck)","stroke-width":3.5,"stroke-linecap":"round"},rg);
+  el("path",{class:"route",d:`M${ox},${oy} Q${mx-nx/L*off},${my-ny/L*off} ${dx},${dy}`,fill:"none",stroke:"var(--rail)","stroke-width":3.5,"stroke-dasharray":"8 6"},rg);
+  MARKETS.slice().sort((a,b)=>b.pop-a.pop).forEach(c=>{
+    const [x,y]=px(c.lon,c.lat);const q=quote(c,p);
+    const best=Math.min(q.tMsf,q.rMsf);
+    const g=el("g",{class:"city"+(c.key?" key":"")+(c.id===S.dest?" sel":""),tabindex:0,role:"button","aria-label":`${c.name}, ${fm(best,2)} per MSF`},cg);
+    el("circle",{cx:x,cy:y,r:(4+Math.sqrt(c.pop)*4.2).toFixed(1),fill:q.rMsf<q.tMsf?"var(--rail)":"var(--truck)","fill-opacity":c.id===S.dest?1:.75},g);
+    const t=el("text",{x:x+c.lx,y:y+c.ly,"text-anchor":c.anchor||"start"},g);
+    t.textContent=c.name.split(",")[0];
+    const tt=el("title",{},g);tt.textContent=`${c.name}: truck ${fm(q.tMsf,2)}/MSF, rail ${fm(q.rMsf,2)}/MSF`;
+    g.addEventListener("click",()=>select(c.id));
+    g.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();select(c.id);}});
+  });
+}
+
+/* ---------- panel ---------- */
+function dl(node,rows){node.innerHTML=rows.map(r=>`<dt>${r[0]}</dt><dd>${r[1]}</dd>`).join("");}
+function panel(){
+  const p=params(),m=MARKETS.find(x=>x.id===S.dest);
+  const c=S.carrier>=0?CARRIERS[S.carrier]:null;
+  const q=quote(m,p,c?c.idx:null);
+  $("laneName").textContent="Duke → "+m.name;
+  $("laneMiles").textContent=`${m.mi.toLocaleString()} road mi ${m.est?"(estimated)":"(2025 actual)"}`;
+  $("tMsf").innerHTML=`${fm(q.tMsf,2)}<small> /MSF</small>`;
+  $("tLoad").textContent=`${fm(q.perTruck)} per truckload · range ${fm(q.perTruck*.88)}–${fm(q.perTruck*1.12)}`;
+  dl($("tDl"),[["Carrier",c?c.name:"All-carrier model"],["Trucks",q.trucks],["Order total",fm(q.tTot)],["Driving days",`~${q.days}`]]);
+  $("rMsf").innerHTML=`${fm(q.rMsf,2)}<small> /MSF</small>`;
+  $("rLoad").textContent=`${fm(q.perCar)} per railcar · range ${fm(q.perCar*.8)}–${fm(q.perCar*1.2)}`;
+  dl($("rDl"),[["Railcars",q.cars],["Switches",`${q.swn} × ${fm(p.sw)}`],["Last-mile truck",q.last?fm(q.last):"none"],["Order total",fm(q.rTot)]]);
+  const railWins=q.rMsf<q.tMsf;
+  $("mTruck").classList.toggle("win",!railWins);$("mRail").classList.toggle("win",railWins);
+  const best=Math.min(q.tMsf,q.rMsf),save=Math.abs(q.tTot-q.rTot);
+  let h=`<div><span class="label">Verdict for ${p.order.toLocaleString()} MSF</span></div>
+   <div><b class="${railWins?"c-rail":"c-truck"}">${railWins?"Rail":"Truck"}</b> is cheaper by <b>${fm(save)}</b> on this order (${fm(Math.abs(q.tMsf-q.rMsf),2)}/MSF).</div>
+   <div>To earn a mill net of ${fm(p.millnet,2)}/MSF, the delivered price here must be at least <b>${fm(p.millnet+best,2)}/MSF</b>.</div>`;
+  if(m.hist){h+=`<div class="hist">2025 history: ${m.hist.n} Duke truckload${m.hist.n>1?"s":""} averaged ${fm(m.hist.rate)} (model: ${fm(TRUCK.a+TRUCK.b*m.mi)}).${m.hist.rail?` Two Duke railcars cost ${fm(m.hist.rail)} each at ${m.hist.railMsf} MSF.`:""}</div>`;}
+  else h+=`<div class="hist">No 2025 shipments to this market; the estimate is extrapolated.</div>`;
+  $("verdict").innerHTML=h;
+  $("swn").value=q.swn;
+}
+function bars(){
+  const p=params(),m=MARKETS.find(x=>x.id===S.dest),svg=$("bars");
+  svg.innerHTML="";
+  const rows=CARRIERS.map((c,i)=>({c,i,v:quote(m,p,c.idx).perTruck,ok:c.maxMi>=m.mi*0.9})).sort((a,b)=>a.v-b.v);
+  const base=quote(m,p,1).perTruck;
+  const W=560,left=165,right=128,top=24,rh=28,H=top+rows.length*rh+18;
+  svg.setAttribute("viewBox",`0 0 ${W} ${H}`);
+  const max=Math.max(...rows.map(r=>r.v))*1.02, x=v=>left+(W-left-right)*v/max;
+  $("carTitle").textContent=`Truck cost by carrier, Duke → ${m.name.split(",")[0]}`;
+  const bx=x(base);
+  el("line",{x1:bx,x2:bx,y1:top-12,y2:H-14,stroke:"var(--muted)","stroke-dasharray":"3 3"},svg);
+  const bt=el("text",{x:bx,y:top-14,"text-anchor":"middle",class:"mut"},svg);bt.textContent=`All-carrier model ${fm(base)}`;
+  rows.forEach((r,k)=>{
+    const y=top+k*rh,sel=S.carrier===r.i;
+    const g=el("g",{style:"cursor:pointer"},svg);
+    const lab=el("text",{x:left-8,y:y+rh/2+4,"text-anchor":"end",class:r.ok?"":"mut","font-weight":sel?"600":"400"},g);lab.textContent=r.c.name;
+    el("rect",{x:left,y:y+5,width:Math.max(2,x(r.v)-left),height:rh-10,rx:2,fill:r.ok?"var(--truck)":"var(--line)","fill-opacity":sel?1:.7,stroke:sel?"var(--ink)":"none"},g);
+    const vt=el("text",{x:x(r.v)+6,y:y+rh/2+4,class:"num"},g);vt.textContent=`${fm(r.v)} · ${fm(r.v/p.truckMsf,0)}/MSF`;
+    const tt=el("title",{},g);tt.textContent=`${r.c.name}: ${r.c.n} Midwest loads in 2025, rate index ${r.c.idx.toFixed(2)}, longest load ${r.c.maxMi} mi`;
+    g.addEventListener("click",()=>{S.carrier=S.carrier===r.i?-1:r.i;$("carrier").value=S.carrier;render();});
+  });
+}
+function rank(){
+  const p=params(),tb=document.querySelector("#rank tbody");
+  const rows=MARKETS.map(m=>({m,q:quote(m,p)})).sort((a,b)=>Math.min(a.q.tMsf,a.q.rMsf)-Math.min(b.q.tMsf,b.q.rMsf));
+  tb.innerHTML=rows.map(({m,q})=>{const rw=q.rMsf<q.tMsf,best=Math.min(q.tMsf,q.rMsf);
+    return `<tr data-id="${m.id}" tabindex="0" class="${m.id===S.dest?"sel":""}"><td>${m.name}${m.key?'<span class="tag key">Target</span>':""}</td>
+    <td>${m.mi.toLocaleString()}${m.est?"*":""}</td><td class="c-truck">${fm(q.tMsf,2)}</td><td class="c-rail">${fm(q.rMsf,2)}</td>
+    <td class="${rw?"c-rail":"c-truck"}">${rw?"Rail":"Truck"}</td><td>${fm(q.tMsf-q.rMsf,2)}</td><td>${fm(p.millnet+best,2)}</td>
+    <td>${m.pop.toFixed(2)}M</td><td>${m.hist?m.hist.n+" loads":"none"}</td></tr>`}).join("");
+  tb.querySelectorAll("tr").forEach(tr=>{tr.addEventListener("click",()=>select(tr.dataset.id));tr.addEventListener("keydown",e=>{if(e.key==="Enter")select(tr.dataset.id);});});
+}
+function select(id){S.dest=id;$("dest").value=id;render();}
+function render(){draw();panel();bars();rank();}
+
+$("dest").innerHTML=MARKETS.map(m=>`<option value="${m.id}">${m.name}${m.key?" (target)":""}</option>`).join("");
+$("carrier").innerHTML=`<option value="-1">All-carrier average</option>`+CARRIERS.map((c,i)=>`<option value="${i}">${c.name}</option>`).join("");
+$("dest").addEventListener("change",e=>select(e.target.value));
+$("carrier").addEventListener("change",e=>{S.carrier=+e.target.value;render();});
+["order","millnet","tAdj","rAdj","sw","carMsf","truckMsf","siding"].forEach(id=>$(id).addEventListener("input",render));
+$("swn").addEventListener("input",e=>{const v=parseInt(e.target.value,10);S.swOverride[S.dest]=isFinite(v)&&v>=0?v:0;draw();panel();rank();});
+drawBase();render();
+</script>
+
+</body>
+</html>
