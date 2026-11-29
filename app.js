@@ -144,9 +144,8 @@ function renderControls() {
   const groups = [["Proposal target markets", vis.filter(x => x.key)], ["Priced from rate data", vis.filter(x => !x.key && x.basis !== "model")], ["Estimated (no rate data)", vis.filter(x => !x.key && x.basis === "model")]];
   $("dest").innerHTML = groups.filter(g => g[1].length).map(([lab, list]) => `<optgroup label="${lab}">${list.sort((a, b) => a.name.localeCompare(b.name)).map(x => `<option value="${esc(x.id)}"${m && x.id === m.id ? " selected" : ""}>${esc(x.name)}</option>`).join("")}</optgroup>`).join("");
   const p = params();
-  $("orderHint").textContent = `≈ ${plural(Math.ceil(p.order / p.msfTruck), "truck")}` + (PM().railroad ? ` or ${plural(Math.ceil(p.order / p.msfCar), "railcar")}` : "");
   const s = S.source, r = S.report;
-  $("sourceBox").innerHTML = `<b>${esc(s.name)}</b>${range(r.dateMin, r.dateMax)}<br>${fn(r.used)} rows · change file`;
+  $("sourceBox").innerHTML = `<b>${esc(s.name)}</b>${fn(r.used)} rows · ${range(r.dateMin, r.dateMax)}<br>Change file`;
   $("sourceBox").title = "Data file loaded in this page. Click to load a different file.";
 }
 
@@ -155,102 +154,68 @@ function laneTitle(m) { return `${PM().label} → ${m.name}`; }
 
 function renderQuote() {
   const m = market();
-  if (!m) { $("laneName").textContent = "No destinations in this region"; $("headline").innerHTML = ""; return; }
-  const F = laneFacts(m), { pm, p, q, rt } = F;
+  if (!m) { $("laneName").textContent = "No destinations in this region"; $("verdict").innerHTML = ""; $("compare").innerHTML = ""; return; }
+  const F = laneFacts(m), { pm, p, q, rt } = F, rr = pm.railroad;
   $("laneName").textContent = laneTitle(m);
-  const chips = [];
-  if (m.key) chips.push(`<span class="chip key">Proposal target market</span>`);
-  chips.push(`<span class="chip${m.miSource === "est" ? " est" : ""}"><b>${fn(m.mi)}</b> road mi ${m.miSource === "est" ? "(estimated)" : "(from rate data)"}</span>`);
-  if (m.basis !== "model" && m.firstDate) chips.push(`<span class="chip">Lane data ${range(m.firstDate, m.lastDate)}</span>`);
-  if (m.pop) chips.push(`<span class="chip">Metro pop. ${m.pop} M</span>`);
-  $("laneChips").innerHTML = chips.join("");
+  const facts = [];
+  if (m.key) facts.push(`<span class="fact key">Proposal target market</span>`);
+  facts.push(`<span class="fact${m.miSource === "est" ? " est" : ""}"><b>${fn(m.mi)}</b> road miles${m.miSource === "est" ? " (estimated)" : ""}</span>`);
+  if (m.pop) facts.push(`<span class="fact">Metro population <b>${m.pop} M</b></span>`);
+  if (m.basis !== "model" && m.firstDate) facts.push(`<span class="fact">Lane data ${range(m.firstDate, m.lastDate)}</span>`);
+  $("laneChips").innerHTML = facts.join("");
 
-  // headline: the answer first
-  const best = q.cheaper, diff = F.hasRail ? Math.abs(q.tMsf - q.rMsf) : NaN;
-  const bestMsf = best === "rail" ? q.rMsf : q.tMsf, otherMsf = best === "rail" ? q.tMsf : q.rMsf;
-  $("headline").innerHTML = `
-    <div class="best ${best}"><div class="k">Best option</div>
-      <div class="v mode">${icon(best === "rail" ? "i-train" : "i-truck")}<span>${best === "rail" ? "Rail" : "Truck"} ${fm(bestMsf, 2)}<small> /MSF</small></span></div>
-      <div class="s">${F.hasRail ? `vs ${best === "rail" ? "truck" : "rail"} ${fm(otherMsf, 2)}/MSF` : "No rail data for this plant"}</div></div>
-    <div><div class="k">Savings vs ${best === "rail" ? "truck" : "rail"}</div>
-      <div class="v">${F.hasRail ? fm(diff, 2) + "<small> /MSF</small>" : "—"}</div>
-      <div class="s">${F.hasRail ? `${fm(diff * p.order)} on this ${fn(p.order)} MSF order` : "Rail not available"}</div></div>
-    <div><div class="k">Break-even delivered price</div>
-      <div class="v">${fm(q.breakEven, 2)}<small> /MSF</small></div>
-      <div class="s">to earn a ${fm(p.millNet, 2)}/MSF mill net</div></div>
-    <div><div class="k">Order</div>
-      <div class="v">${fn(p.order)}<small> MSF</small></div>
-      <div class="s">${plural(q.trucks, "truck")}${F.hasRail ? ` or ${plural(q.cars, "railcar")}` : ""}</div></div>
-    ${F.hasRail && m.railBasis === "model" ? `<div class="caveat">The rail figure is a rough estimate: no ${esc(pm.railroad)} cars went to this market in the data, so check rail before quoting.</div>` : ""}`;
+  // ---- verdict: the answer in one sentence
+  const best = q.cheaper, hasR = F.hasRail, diff = hasR ? Math.abs(q.tMsf - q.rMsf) : NaN;
+  const bestName = best === "rail" ? "Rail" : "Truck", other = best === "rail" ? "truck" : "rail";
+  const dayGap = hasR ? F.railDays - F.truckDays : 0;
+  const speed = !hasR || dayGap === 0 ? "" : dayGap > 0 ? ` Truck is about ${plural(dayGap, "day")} faster.` : ` Rail is about ${plural(-dayGap, "day")} faster.`;
+  $("verdict").innerHTML = `
+    <div class="vicon">${icon(best === "rail" && hasR ? "i-train" : "i-truck")}</div>
+    <div>
+      <div class="vmain">${hasR ? `${bestName} is cheaper by ${fm(diff, 2)} per MSF` : `Truck only: ${fm(q.tMsf, 2)} per MSF`}</div>
+      <div class="vsub">${hasR ? `That's <b>${fm(diff * p.order)}</b> less than ${other} on this ${fn(p.order)} MSF order.` : `${esc(pm.label)} has no rail shipments in the data, so rail can't be priced.`}${speed}</div>
+      ${hasR && m.railBasis === "model" ? `<div class="vwarn">The rail figure is a rough estimate: no ${esc(rr)} cars went to this market in the data. Check rail before quoting.</div>` : ""}
+    </div>
+    <div class="vkpi"><div class="k">Break-even delivered price</div><div class="v">${fm(q.breakEven, 2)}<small> /MSF</small></div><div class="k">at a ${fm(p.millNet, 2)}/MSF mill net</div></div>`;
 
-  // truck option
-  const parts = [["Base", q.perTruck.base, "var(--truck)"], ["Fuel surcharge", q.perTruck.fsc, "var(--fuel)"], ["Tarp", q.perTruck.tarp, "var(--tarp)"]];
-  const typical = m.basis === "quote" ? "Median of carrier quotes" : m.basis === "shipment" ? "Median of loads shipped" : `Plant line × regional ${isFinite(m.regional) ? m.regional.toFixed(2) : "1.00"}`;
-  const truckFaster = !F.hasRail || F.truckDays < F.railDays;
-  $("optTruck").className = "opt truck" + (best === "truck" && F.hasRail ? " win" : "");
-  $("optTruck").innerHTML = `
-    <div class="opt-top">
-      <div class="opt-icon">${icon("i-truck")}</div>
-      <div><div class="opt-title">Trucking<small>53′ flatbed · full truckload</small></div>
-        <div class="opt-price">${fm(q.tMsf, 2)}<small> /MSF</small></div>
-        <div class="opt-sub">${fm(q.perTruck.total)} per truckload · ${fm(q.tTot)} order</div>
-        <span class="badge opt-basis ${basisClass(m.basis)}">${m.basis === "model" ? "Estimate · no rate data for this lane" : "Priced from " + basisText(m)}</span></div>
-      <div class="badges">${best === "truck" && F.hasRail ? `<span class="badge win">Lowest cost</span>` : ""}${truckFaster ? `<span class="badge fast">Faster</span>` : ""}</div>
-    </div>
-    <div class="stats">
-      <div class="stat">${icon("i-road")}<div><b>${fn(m.mi)} mi</b><span>${m.miSource === "est" ? "Road miles (est.)" : "Road miles"}</span></div></div>
-      <div class="stat">${icon("i-clock")}<div><b>~${plural(F.truckDays, "day")}</b><span>Est. transit</span></div></div>
-      <div class="stat">${icon("i-box")}<div><b>${plural(q.trucks, "truck")}</b><span>Truckload (FTL)</span></div></div>
-    </div>
-    <details open><summary>Cost per truckload</summary>
-      <div class="stack" aria-label="Cost per truckload by component">${parts.map(([n, v, c]) => `<div style="width:${(v / q.perTruck.total * 100).toFixed(2)}%;background:${c}" title="${n}: ${fm(v)}"></div>`).join("")}</div>
-      <div class="stack-key">${parts.map(([n, v, c]) => `<span><i style="background:${c}"></i>${n} <b>${fm(v)}</b></span>`).join("")}</div>
-      <dl class="dl">
-        <dt>Typical rate</dt><dd>${typical}</dd>
-        ${F.cars.length ? `<dt>Lowest on lane</dt><dd>${esc(F.cars[0].name)} · ${fm(F.cars[0].tot)}</dd>` : ""}
-        <dt>${m.laneCarriers.length >= 2 ? "Carrier range" : "Likely range"}</dt><dd>${fm(q.lo)} – ${fm(q.hi)}</dd>
-        <dt>Fuel surcharge</dt><dd>${fm(p.fsc, 2)}/mi × ${fn(m.mi)} mi</dd>
-      </dl>
-    </details>
-    <a class="btn ghost block" href="#carriers">Compare ${m.laneCarriers.length ? plural(m.laneCarriers.length, "carrier") : "carriers"} ${icon("i-arrow")}</a>`;
+  // ---- truck vs rail, row by row
+  const tw = best === "truck" && hasR ? " win" : "", rw = best === "rail" && hasR ? " win" : "";
+  const NA = `<td class="na${rw}">—</td>`;
+  const railCell = (html, extra = "") => hasR ? `<td class="${rw.trim()} ${extra}">${html}</td>` : NA;
+  const maxOrder = Math.max(q.tTot, hasR ? q.rTot : 0);
+  const tParts = [["Base", q.perTruck.base, "var(--truck)"], ["Fuel surcharge", q.perTruck.fsc, "var(--fuel)"], ["Tarp", q.perTruck.tarp, "var(--tarp)"]];
+  const railRate = hasR ? q.perCar - q.swn * p.swCharge : NaN;
+  const rParts = hasR ? [["Rail freight", railRate * q.cars, "var(--rail)"], ["Switches", q.swn * p.swCharge * q.cars, "var(--fuel)"], ["Last-mile trucks", q.last, "var(--tarp)"]] : [];
+  const obar = (parts, scale) => `<div class="obar" aria-hidden="true">${parts.filter(x => x[1] > 0).map(([n, v, c]) => `<div style="width:${(v / maxOrder * 100).toFixed(2)}%;background:${c}" title="${n}: ${fm(v)}"></div>`).join("")}</div>`;
+  const srcT = m.basis === "model" ? `<span class="src model">Estimate</span><span class="sub">No rate data for this lane</span>` : `<span class="src ${basisClass(m.basis)}">${m.basis === "quote" ? "Carrier quotes" : "Loads shipped"}</span><span class="sub">${basisText(m)}${m.firstDate ? " · " + range(m.firstDate, m.lastDate) : ""}</span>`;
+  const srcR = m.railBasis === "history" ? `<span class="src ship">Cars shipped</span><span class="sub">${plural(m.railN, "car")} to this market</span>` : `<span class="src model">Rough estimate</span><span class="sub">${esc(rr || "")} cost line, R² ${pm.railFit ? pm.railFit.r2.toFixed(2) : "—"}</span>`;
+  const rows = [
+    ["Freight cost per MSF", `<span class="big">${fm(q.tMsf, 2)}<small> /MSF</small></span>`, `<span class="big">${fm(q.rMsf, 2)}<small> /MSF</small></span>`, hasR ? `<b>${bestName} saves ${fm(diff, 2)}</b> per MSF` : ""],
+    ["Order total", `<span class="em">${fm(q.tTot)}</span>${obar(tParts.map(([n, v, c]) => [n, v * q.trucks, c]))}`, `<span class="em">${fm(q.rTot)}</span>${obar(rParts)}`, hasR ? `<b>${fm(diff * p.order)}</b> less by ${best}` : ""],
+    ["Cost per load", `${fm(q.perTruck.total)}<span class="sub">per truckload</span>`, `${fm(q.perCar)}<span class="sub">per railcar${q.swn ? ", incl. switches" : ""}</span>`, hasR ? `A railcar carries about ${fn(p.msfCar / p.msfTruck, 1)}× a truck` : ""],
+    ["Loads needed", `${plural(q.trucks, "truck")}<span class="sub">${fn(p.msfTruck, 1)} MSF each</span>`, `${plural(q.cars, "railcar")}<span class="sub">${fn(p.msfCar, 1)} MSF each${p.noSiding ? ` + ${plural(q.trucks, "local truck")}` : ""}</span>`, ""],
+    ["Break-even delivered price", `${fm(p.millNet + q.tMsf, 2)}<span class="sub">per MSF</span>`, `${fm(p.millNet + q.rMsf, 2)}<span class="sub">per MSF</span>`, `For a ${fm(p.millNet, 2)}/MSF mill net`],
+    ["Distance", `${fn(m.mi)} mi<span class="sub">${m.miSource === "est" ? "road miles, estimated" : "road miles from rate data"}</span>`, `~${fn(F.railMiles)} mi<span class="sub">rail corridor, mapped estimate</span>`, ""],
+    ["Transit time", `~${plural(F.truckDays, "day")}<span class="sub">at ${fn(p.truckMpd)} mi/day</span>`, `~${plural(F.railDays, "day")}<span class="sub">assumed: ${fn(p.railDays, p.railDays % 1 ? 1 : 0)} terminal days + ${fn(p.railMpd)} mi/day</span>`, hasR && dayGap ? `<b>${dayGap > 0 ? "Truck" : "Rail"} ~${plural(Math.abs(dayGap), "day")} faster</b>` : ""],
+    ["Priced from", srcT, srcR, ""],
+    ["Price range", `${fm(q.lo)} – ${fm(q.hi)}<span class="sub">per load, ${m.laneCarriers.length >= 2 ? "across carriers on this lane" : "likely range"}</span>`, `${Math.round(F.rLo) !== Math.round(F.rHi) ? `${fm(F.rLo)} – ${fm(F.rHi)}` : fm(F.rLo)}<span class="sub">per railcar</span>`, ""],
+    ["Cost build-up", `<div class="parts">${tParts.map(([n, v, c]) => `<span><i style="background:${c}"></i>${n}${n === "Fuel surcharge" ? ` (${fm(p.fsc, 2)}/mi)` : ""}<b>${fm(v)}</b></span>`).join("")}${F.cars.length ? `<span style="color:var(--muted)">Lowest on lane: ${esc(F.cars[0].name)}<b>${fm(F.cars[0].tot)}</b></span>` : ""}</div>`,
+      `<div class="parts"><span><i style="background:var(--rail)"></i>Rail rate per car<b>${fm(railRate)}</b></span><span><i style="background:var(--fuel)"></i>Switches (${q.swn} × ${fm(p.swCharge)})<b>${fm(q.swn * p.swCharge)}</b></span><span><i style="background:var(--tarp)"></i>Last mile${p.noSiding ? "" : " (customer has siding)"}<b>${fm(q.last)}</b></span></div>`, `Truck per load, rail per car. Last mile is for the whole order.`],
+    ["", `<div class="cell-actions"><a class="btn ghost small" href="#carriers">Compare ${m.laneCarriers.length ? plural(m.laneCarriers.length, "carrier") : "carriers"} ${icon("i-arrow")}</a></div>`, `<div class="cell-actions"><a class="btn ghost small" href="#assumptions">Rail assumptions ${icon("i-arrow")}</a></div>`, ""]
+  ];
+  $("compare").innerHTML = `<colgroup><col class="lab"><col><col><col class="diff"></colgroup>
+    <thead><tr><th></th>
+      <th class="${tw.trim()}" scope="col"><div class="mode truck"><span class="ic">${icon("i-truck")}</span><div><div class="nm">Truck</div><div class="eq">53′ flatbed · full truckload</div></div>${tw ? `<span class="pill win">${icon("i-check")}Lower cost</span>` : ""}</div></th>
+      <th class="${rw.trim()}" scope="col"><div class="mode rail"><span class="ic">${icon("i-train")}</span><div><div class="nm">Rail</div><div class="eq">${hasR ? esc(rr) + " · boxcar" : "No rail option for this plant"}</div></div>${rw ? `<span class="pill win">${icon("i-check")}Lower cost</span>` : ""}</div></th>
+      <th class="dh" scope="col">Difference</th></tr></thead>
+    <tbody>${rows.map(([lab, t, r, d], i) => `<tr${i === rows.length - 1 ? ' class="acts"' : ""}><th scope="row">${lab}</th><td class="${tw.trim()}">${t}</td>${hasR ? `<td class="${rw.trim()}">${r}</td>` : (i === 0 ? `<td class="na" rowspan="${rows.length}">${esc(pm.label)} has no rail shipments in this data file, so rail can't be priced.</td>` : "")}<td class="d">${d}</td></tr>`).join("")}</tbody>`;
+  $("cmpNote").textContent = hasR ? "The cheaper option is highlighted. Estimates from the loaded rate data; actual rates vary by carrier and timing." : "Estimates from the loaded rate data.";
 
-  // rail option
-  const rr = pm.railroad;
-  $("optRail").className = "opt rail" + (best === "rail" ? " win" : "");
-  if (!F.hasRail) {
-    $("optRail").innerHTML = `<div class="opt-top"><div class="opt-icon">${icon("i-train")}</div><div><div class="opt-title">Rail<small>No rail option</small></div>
-      <p class="no-rail">${esc(pm.label)} has no rail shipments in this data file, so rail can't be priced.</p></div><div></div></div>`;
-  } else {
-    $("optRail").innerHTML = `
-    <div class="opt-top">
-      <div class="opt-icon">${icon("i-train")}</div>
-      <div><div class="opt-title">Rail<small>${esc(rr)} · boxcar</small></div>
-        <div class="opt-price">${fm(q.rMsf, 2)}<small> /MSF</small></div>
-        <div class="opt-sub">${fm(q.perCar)} per railcar · ${fm(q.rTot)} order</div>
-        <span class="badge opt-basis ${m.railBasis === "history" ? "ship" : "model"}">${m.railBasis === "history" ? `Priced from ${plural(m.railN, "car")} shipped` : `Rough estimate · R² ${pm.railFit.r2.toFixed(2)}`}</span></div>
-      <div class="badges">${best === "rail" ? `<span class="badge win">Lowest cost</span>` : ""}${!truckFaster ? `<span class="badge fast">Faster</span>` : ""}</div>
-    </div>
-    <div class="stats">
-      <div class="stat">${icon("i-road")}<div><b>~${fn(F.railMiles)} mi</b><span>Rail corridor (est.)</span></div></div>
-      <div class="stat">${icon("i-clock")}<div><b>~${plural(F.railDays, "day")}</b><span>Est. transit (assumed)</span></div></div>
-      <div class="stat">${icon("i-box")}<div><b>${plural(q.cars, "railcar")}</b><span>Boxcar · ${fn(p.msfCar, 0)} MSF each</span></div></div>
-    </div>
-    <details open><summary>Cost per railcar</summary>
-      <dl class="dl">
-        <dt>Rate</dt><dd>${m.railBasis === "history" ? `Median of ${plural(m.railN, "car")} to this market` : `${esc(rr)} line at ${fn(m.mi)} mi`}</dd>
-        ${Math.round(F.rLo) !== Math.round(F.rHi) ? `<dt>Range</dt><dd>${fm(F.rLo)} – ${fm(F.rHi)}</dd>` : ""}
-        <dt>Switches</dt><dd>${q.swn ? `${q.swn} × ${fm(p.swCharge)}` : "None assumed"}</dd>
-        <dt>Last mile</dt><dd>${p.noSiding ? `${q.trucks} local trucks · ${fm(q.last)}` : "Customer has a siding"}</dd>
-      </dl>
-    </details>
-    <a class="btn ghost block" href="#assumptions">Rail assumptions ${icon("i-arrow")}</a>`;
-  }
-
-  // route notes under the map
+  // ---- routes beside the map
   const vR = via(rt.road), vRl = rt.rail;
-  $("routeNotes").innerHTML = (rt.road ? `<div class="rn"><span class="sw"></span><div><b>Truck route (est.)</b> ≈ ${fn(rt.road.miles)} mi${vR ? ` <span class="via">via ${esc(vR)}</span>` : ""}</div></div>` : "") +
-    (vRl ? `<div class="rn"><span class="sw rail"></span><div><b>Rail corridor (est.)</b> ≈ ${fn(vRl.miles)} mi <span class="via">along main-line track${vRl.offNetStart > 5 ? `, ${fn(vRl.offNetStart)} mi from the plant to the nearest main line` : ""}</span></div></div>` : "") +
-    `<p class="note">Routes are estimated from the Interstate/US-highway and main-line rail networks for the map only. Costs use the road miles in the rate data.</p>`;
+  $("routeNotes").innerHTML = (rt.road ? `<div class="rn"><span class="sw"></span><div><b>Truck route (est.)</b> ≈ ${fn(rt.road.miles)} mi${vR ? `<span class="via">via ${esc(vR)}</span>` : ""}</div></div>` : "") +
+    (vRl && hasR ? `<div class="rn"><span class="sw rail"></span><div><b>Rail corridor (est.)</b> ≈ ${fn(vRl.miles)} mi<span class="via">along main-line track${vRl.offNetStart > 5 ? `; the nearest main line is ${fn(vRl.offNetStart)} mi from the plant` : ""}</span></div></div>` : "") +
+    `<p class="note">Drawn from the Interstate/US-highway and main-line rail networks for the map only. Costs use the road miles in the rate data.</p>`;
 
   renderQuoteDetails(m, F);
   drawMap(m, F);
@@ -259,12 +224,12 @@ function renderQuote() {
 function renderQuoteDetails(m, F) {
   const { pm, p, q } = F, s = S.source, r = S.report;
   const groups = [
-    [["Origin", pm.label], ["Destination", m.name], ["Road miles", fn(m.mi) + (m.miSource === "est" ? " (est.)" : "")], ["Metro pop.", m.pop ? m.pop + " M" : "—"]],
+    [["Origin", pm.label], ["Destination", m.name], ["Road miles", fn(m.mi) + (m.miSource === "est" ? " (est.)" : "")]],
     [["Order", fn(p.order) + " MSF"], ["Target mill net", fm(p.millNet, 2) + "/MSF"], ["Break-even price", fm(q.breakEven, 2) + "/MSF"], ["Cheaper mode", F.hasRail ? (q.cheaper === "rail" ? "Rail" : "Truck") : "Truck (no rail)"]],
-    [["Truck", fm(q.tMsf, 2) + "/MSF"], ["Truck priced from", m.basis === "model" ? "Estimate" : basisText(m)], ["Rail", F.hasRail ? fm(q.rMsf, 2) + "/MSF" : "—"], ["Rail priced from", !F.hasRail ? "—" : m.railBasis === "history" ? plural(m.railN, "car") + " shipped" : "Estimate"]],
-    [["Data file", s.name], ["Data dates", range(r.dateMin, r.dateMax)], ["Fuel surcharge", fm(p.fsc, 2) + "/mi"], ["Prepared", fd(new Date())]]
+    [["Fuel surcharge", fm(p.fsc, 2) + "/mi"], ["Tarp", fm(p.tarp) + "/load"], ["Switch charge", F.hasRail ? fm(p.swCharge) + "/car" : "—"]],
+    [["Data file", s.name], ["Data dates", range(r.dateMin, r.dateMax)], ["Prepared", fd(new Date())]]
   ];
-  $("quoteDetails").innerHTML = groups.map(g => `<div>${g.map(([a, b]) => `<dt>${a}</dt><dd>${esc(b)}</dd>`).join("")}</div>`).join("");
+  $("quoteDetails").innerHTML = groups.map(g => g.map(([a, b]) => `<dt>${a}</dt><dd>${esc(b)}</dd>`).join("")).join(`<div class="grp"></div>`);
 }
 
 function summaryText() {
@@ -319,12 +284,9 @@ function drawMap(sel, F) {
   let x0 = Math.min(...pts.map(q => q[0])), x1 = Math.max(...pts.map(q => q[0])), y0 = Math.min(...pts.map(q => q[1])), y1 = Math.max(...pts.map(q => q[1]));
   let w = Math.max(x1 - x0, 140), h = Math.max(y1 - y0, 100);
   const padX = w * .12 + 30, padY = h * .14 + 34; x0 -= padX + (w - (x1 - x0)) / 2; y0 -= padY + (h - (y1 - y0)) / 2; w += padX * 2; h += padY * 2;
-  const AR = 1.3;
+  const AR = 1.55;
   if (w / h > AR) { const nh = w / AR; y0 -= (nh - h) / 2; h = nh; } else { const nw = h * AR; x0 -= (nw - w) / 2; w = nw; }
-  // leave room for the legend in the bottom-left corner on wide screens
   const pxW = svg.getBoundingClientRect().width || 800;
-  const wide = pxW > 520;
-  if (wide) { const nh = h * 1.2, nw = nh * AR; x0 -= (nw - w) * .75; w = nw; h = nh; } // empty strip at the bottom-left for the legend
   svg.setAttribute("viewBox", `${x0.toFixed(1)} ${y0.toFixed(1)} ${w.toFixed(1)} ${h.toFixed(1)}`);
   const k = w / pxW; // user units per screen pixel
   const inView = (x, y) => x > x0 && x < x0 + w && y > y0 && y < y0 + h;
@@ -429,19 +391,21 @@ function renderCarriers() {
 /* ---------------------------------------------------------------- render: ranking */
 function renderRanking() {
   const pm = PM(), p = params(), vis = visibleMarkets();
-  $("rankTitle").textContent = `${pm.label} · ${S.region} · ${fn(p.order)} MSF`;
+  $("rankTitle").textContent = `${pm.label} · ${S.region} · ${fn(p.order)} MSF order`;
   const rows = vis.map(m => { const q = M.quote(pm, m, p); return { m, name: m.name, mi: m.mi, tMsf: q.tMsf, rMsf: q.rMsf, cheaper: q.cheaper, save: isFinite(q.rMsf) ? q.tMsf - q.rMsf : NaN, breakEven: q.breakEven, best: q.best, basis: m.basis === "quote" ? 0 : m.basis === "shipment" ? 1 : 2, pop: m.pop || 0 }; });
+  const max = Math.max(1, ...rows.map(r => Math.max(r.tMsf, isFinite(r.rMsf) ? r.rMsf : 0)));
   const { k, dir } = S.sort;
   rows.sort((a, b) => { const x = a[k], y = b[k]; if (typeof x === "string") return dir * x.localeCompare(y); return dir * ((isFinite(x) ? x : 1e12) - (isFinite(y) ? y : 1e12)); });
   document.querySelectorAll("#rank th").forEach(th => { if (th.dataset.k === k) th.setAttribute("aria-sort", dir > 0 ? "ascending" : "descending"); else th.removeAttribute("aria-sort"); });
+  const bar = (cls, v, win) => `<div class="mb ${cls}${win ? " win" : ""}"><div class="tr"><div style="width:${isFinite(v) ? (v / max * 100).toFixed(1) : 0}%"></div></div><span>${fm(v, 2)}</span></div>`;
   $("rank").tBodies[0].innerHTML = rows.map(r => `<tr data-id="${esc(r.m.id)}" class="${r.m.id === S.marketId ? "sel" : ""}" tabindex="0">
-    <td class="l ${r.m.key ? "key" : ""}">${esc(r.name)}</td><td>${fn(r.mi)}${r.m.miSource === "est" ? "*" : ""}</td>
-    <td>${fm(r.tMsf, 2)}</td><td class="${r.m.railBasis === "model" ? "est" : ""}">${fm(r.rMsf, 2)}</td>
+    <td class="l"><span class="${r.m.key ? "key" : ""}">${esc(r.name)}</span></td><td>${fn(r.mi)}${r.m.miSource === "est" ? "*" : ""}</td>
+    <td class="l bars">${bar("t", r.tMsf, r.cheaper === "truck")}${isFinite(r.rMsf) ? bar("r" + (r.m.railBasis === "model" ? " est" : ""), r.rMsf, r.cheaper === "rail") : `<div class="mb r"><div></div><span style="color:var(--muted)">no rail</span></div>`}</td>
     <td class="l ${r.cheaper === "rail" ? "c-rail" : "c-truck"}">${r.cheaper === "rail" ? "Rail" : "Truck"}</td>
     <td>${fm(r.save, 2)}</td><td>${fm(r.breakEven, 2)}</td>
     <td class="l basis ${r.m.basis === "model" ? "model" : ""}">${r.m.basis === "model" ? "Estimate" : basisText(r.m)}</td>
     <td>${r.m.pop ? r.m.pop.toFixed(2) + " M" : "—"}</td></tr>`).join("") ||
-    `<tr><td class="l" colspan="9">No destinations for this plant in this region.</td></tr>`;
+    `<tr><td class="l" colspan="8">No destinations for this plant in this region.</td></tr>`;
 }
 
 /* ---------------------------------------------------------------- render: assumptions */
