@@ -21,8 +21,7 @@ BRANDING
   Logo: logo.png (American Gypsum, full colour, shown on a white panel at the top of the sidebar).
   Colours (sampled from the logo, set in config.js > brand.colors): navy #003767 (sidebar, buttons,
   headings), red #AB2C41 (active page, highlight rules). Chart colours for truck/rail are separate.
-  Font: Archivo (Google Fonts), wide and heavy for headings, like the logo lettering. Without internet
-  it falls back to Arial.
+  Font: Archivo, loaded from ../fonts/ in this repository (no outside requests).
 
 UPDATING THE DATA
   On the site: Update Data > choose the new CSV > check the summary > "Use this file".

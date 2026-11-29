@@ -10,7 +10,8 @@ Because no rates live on the server, the site itself holds nothing confidential.
 FILES
   index.html   The page: sidebar navigation + Lane Quote, Carriers, Market Ranking, Assumptions,
                How It Works, Data File.
-  styles.css   Look and layout (American Gypsum navy/red, Archivo font).
+  styles.css   Look and layout (American Gypsum navy/red, Inter font).
+  fonts/       Self-hosted fonts (open licences included) for every page, so the site makes no outside requests.
   app.js       Page behaviour: start screen, quote layout, map, tables, copy/print.
   model.js     Reads the CSV and does all the freight math (same as v1).
   routing.js   Estimates the truck route and rail corridor drawn on the map.
