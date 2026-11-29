@@ -22,6 +22,14 @@ FILES
   tools/build_net.py  Rebuilds routes.js from Natural Earth data (only needed to change the map networks).
                       Not used by the site, so it can be left off the server.
 
+PRINTING
+  The Print button (or Ctrl+P) on the Lane Quote page prints a one-page Letter quote: answer, truck vs rail table,
+  truck cost build-up, rail price by switch route, a small route map, and the assumptions used. Other pages print as shown.
+
+UPDATING THE CODE
+  index.html loads every file with a ?v=... version number. Change that number (all of them) whenever any file
+  changes, otherwise browsers may keep using old cached copies for up to 10 minutes and the site looks half-updated.
+
 HOME SCREEN (Lane Quote)
   Map page (start here): pick a plant, click a destination -> opens its Lane Quote.
   Lane Quote: controls (plant, destination, order size, Midwest/All) -> headline with the answer (best mode, $/MSF,

@@ -363,13 +363,13 @@ function wireMap(st) {
 function renderMap(st, o) {
   const svg = $(st.id), pm = PM(), p = params();
   if (!window.GEO || !svg) return;
-  wireMap(st);
+  if (!st.static) wireMap(st);
   if (st.key !== o.key) { st.key = o.key; st.vb = null; }
-  const rect = svg.getBoundingClientRect(); if (rect.width && rect.height) st.ar = rect.width / rect.height; // fit the box the map actually has
+  const rect = svg.getBoundingClientRect(); if (!st.static && rect.width && rect.height) st.ar = rect.width / rect.height; // fit the box the map actually has
   st.def = fitBox(o.fitPts, st.ar);
   st.redraw = () => renderMap(st, o);
   const [x0, y0, w, h] = curVB(st);
-  const pxW = svg.getBoundingClientRect().width || 800, k = w / pxW, zoom = st.def[2] / w;
+  const pxW = st.pxW || svg.getBoundingClientRect().width || 800, k = w / pxW, zoom = st.def[2] / w;
   svg.innerHTML = "";
   svg.setAttribute("viewBox", `${x0.toFixed(2)} ${y0.toFixed(2)} ${w.toFixed(2)} ${h.toFixed(2)}`);
   const inView = (x, y) => x > x0 - 20 * k && x < x0 + w + 20 * k && y > y0 - 20 * k && y < y0 + h + 20 * k;
@@ -426,7 +426,7 @@ function renderMap(st, o) {
   const vb = [x0, y0, w, h], leftOfDest = o0 && d0 && d0[0] < o0[0];
   if (o0) pin(svg, o0[0], o0[1], k, "var(--pin-o)", pm.label, !!leftOfDest, vb);
   if (d0) pin(svg, d0[0], d0[1], k, "var(--pin-d)", o.sel.name, !!leftOfDest, vb);
-  $(st.id).parentElement.querySelector(".map-ctl [data-z=reset]").classList.toggle("on", !!st.vb);
+  const rb = !st.static && $(st.id).parentElement.querySelector(".map-ctl [data-z=reset]"); if (rb) rb.classList.toggle("on", !!st.vb);
 }
 
 const PIN_SVG = c => `<svg viewBox="0 0 20 26"><path d="M10 25C8 19 1 15 1 9a9 9 0 1 1 18 0c0 6-7 10-9 16z" fill="${c}"/></svg>`;
@@ -448,6 +448,9 @@ function drawMap(sel, F) {
   if (F.hasRail) F.rails.forEach(r => routesList.push({ pts: r.pts, cls: "rail" + (r.primary ? "" : " alt") }));
   if (F.rt.road) routesList.push({ pts: F.rt.road.pts, cls: "truck" });
   const vias = F.hasRail ? F.rails.filter(r => r.route && r.route.viaLL).map(r => ({ ll: r.route.viaLL, label: "Switch: " + r.route.via.split(",")[0] })) : [];
+  const laneFit = [proj(sel.ll[0], sel.ll[1])]; if (pm.origin) laneFit.push(proj(pm.origin[0], pm.origin[1]));
+  for (const r of [F.rt.road, ...(F.hasRail ? F.rails : [])]) if (r) for (let i = 0; i < r.pts.length; i += 3) laneFit.push(proj(r.pts[i][1], r.pts[i][0]));
+  st.printOpts = { key: "print", sel, markets: visibleMarkets(), fitPts: laneFit, routes: routesList, vias, onPick: () => {} };
   renderMap(st, { key: [S.plant, sel.id, S.fit, S.region].join("|"), sel, markets: visibleMarkets(), fitPts, routes: routesList, vias, onPick: m => selectMarket(m.id) });
   $("mapLegend").innerHTML = legendHTML(true);
   document.querySelectorAll("#fitSeg button").forEach(b => b.setAttribute("aria-checked", b.dataset.fit === S.fit));
@@ -498,6 +501,85 @@ function renderExplore() {
   if (!hov) showPreview(null);
 }
 function showPreview(m) { $("xPreview").innerHTML = previewHTML(m); const b = $("xOpen"); if (b) b.onclick = () => openLane(m.id); }
+
+/* ---------------------------------------------------------------- one-page printable quote */
+function buildPrint() {
+  const out = $("printQuote");
+  const m = S.report && S.view === "quote" ? market() : null;
+  document.body.classList.toggle("printing-quote", !!m);
+  if (!m) { out.innerHTML = ""; return; }
+  const F = laneFacts(m), { pm, p, q } = F, hasR = F.hasRail, best = q.cheaper;
+  const diff = hasR ? Math.abs(q.tMsf - q.rMsf) : NaN;
+  const tw = hasR && best === "truck" ? ' class="w"' : "", rw = hasR && best === "rail" ? ' class="w"' : "";
+  const row = (lab, t, r) => `<tr><th>${lab}</th><td${tw}>${t}</td><td${rw}>${hasR ? r : "—"}</td></tr>`;
+  const truckSrc = m.basis === "model" ? "Estimate (no rate data for lane)" : basisText(m);
+  const railSrc = !hasR ? "—" : m.railBasis === "history" ? `${plural(m.railN, "rail rate")}` : "Estimate (cost line)";
+  const routesHTML = hasR && m.railRoutes && m.railRoutes.length
+    ? `<table class="pq-mini"><thead><tr><th>Switch route</th><th>$/car</th><th>$/MSF</th></tr></thead><tbody>${m.railRoutes.map((r, i) => {
+        const car = r.car * (1 + p.railChg) + q.swn * p.swCharge, msf = (car * q.cars + q.last) / p.order;
+        return `<tr${i === 0 && m.railRoutes.length > 1 ? ' class="w"' : ""}><td>${esc(routeName(r))}<span>${plural(r.n, "rate")} · ${fn(r.mi)} rail mi</span></td><td>${fm(car)}</td><td>${fm(msf, 2)}</td></tr>`; }).join("")}</tbody></table>
+       ${m.railRoutes.length > 1 ? `<p class="pq-fine">Rail price above is the median across routes; cheapest route highlighted.</p>` : ""}`
+    : hasR ? `<p class="pq-fine">${fm(q.perCar)} per railcar (${m.railBasis === "history" ? "median of rates" : "estimate, likely " + fm(F.rLo) + "–" + fm(F.rHi)}). Switches: ${q.swn ? q.swn + " × " + fm(p.swCharge) : "none"}. Last mile: ${p.noSiding ? fm(q.last) : "customer has siding"}.</p>`
+    : `<p class="pq-fine">${esc(pm.label)} has no rail rates in the data.</p>`;
+  const verdict = hasR
+    ? `<b>${best === "rail" ? "Rail" : "Truck"} is cheaper by ${fm(diff, 2)}/MSF</b> — ${fm(diff * p.order)} less on this order.${F.railDays !== F.truckDays ? ` ${F.railDays > F.truckDays ? "Truck" : "Rail"} is about ${plural(Math.abs(F.railDays - F.truckDays), "day")} faster.` : ""}`
+    : `<b>Truck: ${fm(q.tMsf, 2)}/MSF.</b> No rail option from ${esc(pm.label)}.`;
+  // small route map: a copy of the on-screen lane map
+  const mapHTML = MAPS.quote.printOpts ? `<svg class="pq-map" id="pqMap" role="img" aria-label="Route map"></svg>` : "";
+  out.innerHTML = `
+  <header class="pq-head">
+    <img src="logo.png" alt="American Gypsum">
+    <div class="pq-title"><div class="pq-doc">Delivered Freight Quote</div><div>Prepared ${fd(new Date())}</div></div>
+  </header>
+  <div class="pq-lane"><h1>${esc(pm.label)} → ${esc(m.name)}</h1>
+    <div class="pq-sub">${fn(p.order)} MSF order · ${fn(m.mi)} road miles${m.miSource === "est" ? " (est.)" : ""}${m.key ? " · Proposal target market" : ""}</div></div>
+  <div class="pq-rec">
+    <div class="pq-rec-txt">${verdict}${hasR && m.railBasis === "model" ? `<div class="pq-warn">Rail is a rough estimate (no rail rates to this market). Confirm before quoting.</div>` : ""}</div>
+    <div class="pq-be"><span>Break-even delivered price</span><b>${fm(q.breakEven, 2)}/MSF</b><span>at ${fm(p.millNet, 2)}/MSF mill net</span></div>
+  </div>
+  <table class="pq-cmp">
+    <thead><tr><th></th><th${tw}>Truck <span>53′ flatbed</span>${tw ? " ✓" : ""}</th><th${rw}>Rail <span>${hasR ? esc(pm.railroad) + " boxcar" : "not available"}</span>${rw ? " ✓" : ""}</th></tr></thead>
+    <tbody>
+      ${row("Freight cost per MSF", `<b class="big">${fm(q.tMsf, 2)}</b>`, `<b class="big">${fm(q.rMsf, 2)}</b>`)}
+      ${row("Order total", fm(q.tTot), fm(q.rTot))}
+      ${row("Cost per load", `${fm(q.perTruck.total)} / truck`, `${fm(q.perCar)} / railcar`)}
+      ${row("Loads needed", `${plural(q.trucks, "truck")} (${fn(p.msfTruck, 1)} MSF each)`, `${plural(q.cars, "railcar")} (${fn(p.msfCar, 1)} MSF each)`)}
+      ${row("Break-even delivered price", `${fm(p.millNet + q.tMsf, 2)}/MSF`, `${fm(p.millNet + q.rMsf, 2)}/MSF`)}
+      ${row("Distance", `${fn(m.mi)} road mi`, isFinite(m.railMi) ? `${fn(m.railMi)} rail mi` : `~${fn(F.railMiles)} rail mi (est.)`)}
+      ${row("Transit (est.)", `~${plural(F.truckDays, "day")}`, `~${plural(F.railDays, "day")}`)}
+      ${row("Priced from", esc(truckSrc), railSrc)}
+    </tbody>
+  </table>
+  <div class="pq-cols">
+    <section><h2>Truck cost per load</h2>
+      <table class="pq-mini"><tbody>
+        <tr><td>Base rate</td><td>${fm(q.perTruck.base)}</td></tr>
+        <tr><td>Fuel surcharge (${fm(p.fsc, 2)}/mi × ${fn(m.mi)} mi)</td><td>${fm(q.perTruck.fsc)}</td></tr>
+        <tr><td>Tarp</td><td>${fm(q.perTruck.tarp)}</td></tr>
+        <tr class="tot"><td>Total per truckload</td><td>${fm(q.perTruck.total)}</td></tr>
+      </tbody></table>
+      <p class="pq-fine">${m.laneCarriers.length >= 2 ? `Carrier range ${fm(q.lo)}–${fm(q.hi)} per load` : `Likely range ${fm(q.lo)}–${fm(q.hi)} per load`}${F.cars.length ? `; lowest: ${esc(F.cars[0].name)} ${fm(F.cars[0].tot)}` : ""}.</p>
+    </section>
+    <section><h2>Rail ${m.railRoutes && m.railRoutes.length ? "price by switch route" : "cost"}</h2>${routesHTML}</section>
+  </div>
+  ${mapHTML ? `<div class="pq-mapbox">${mapHTML}<div class="pq-maplegend"><span class="t"></span>Truck route (est.)${hasR ? ` <span class="r"></span>Rail route (est.)` : ""}${F.rt.road && via(F.rt.road) ? ` · Truck via ${esc(via(F.rt.road))}` : ""}</div></div>` : ""}
+  <footer class="pq-foot">
+    <p><b>Assumptions:</b> mill net ${fm(p.millNet, 2)}/MSF; fuel surcharge ${fm(p.fsc, 2)}/mi; tarp ${fm(p.tarp)}/load${p.baseChg ? `; truck base ${p.baseChg > 0 ? "+" : ""}${fn(p.baseChg * 100)}%` : ""}${p.railChg ? `; rail ${p.railChg > 0 ? "+" : ""}${fn(p.railChg * 100)}%` : ""}; ${fn(p.msfTruck, 1)} MSF/truck, ${fn(p.msfCar, 1)} MSF/railcar; ${p.noSiding ? `no rail siding (local truck ${fm(p.localTruck)})` : "customer has rail siding"}. Transit: truck ${fn(p.truckMpd)} mi/day; rail ${fn(p.railDays, p.railDays % 1 ? 1 : 0)} terminal days + ${fn(p.railMpd)} mi/day.</p>
+    <p>Data: ${esc(S.source.name)}, ${range(S.report.dateMin, S.report.dateMax)}. Estimates from historical shipments and carrier rate quotes; not a carrier commitment. Actual rates vary by carrier, timing and availability.</p>
+  </footer>`;
+  // print map: 7.6in × 2.5in box, drawn for that shape and fitted to the lane
+  // keep it to one Letter page: lay the quote out off-screen at print width, then shrink the map by any overflow
+  let mapIn = 2.5;
+  if (mapHTML) {
+    const pageH = (11 - 0.9) * 96 - 6, s = out.style;
+    s.cssText = "display:block;position:absolute;left:-10000px;top:0;width:7.6in;visibility:hidden";
+    const over = out.scrollHeight - pageH;
+    s.cssText = "";
+    if (over > 0) mapIn = Math.max(1.4, 2.5 - over / 96);
+    $("pqMap").style.height = mapIn + "in";
+    renderMap({ id: "pqMap", ar: 7.6 / mapIn, pxW: 690, vb: null, def: null, key: "", static: true }, MAPS.quote.printOpts); // pxW < real width = slightly larger labels on paper
+  }
+}
 
 /* ---------------------------------------------------------------- render: carriers */
 function renderCarriers() {
@@ -738,7 +820,9 @@ function wire() {
     try { await navigator.clipboard.writeText(t); toast("Quote summary copied"); }
     catch (e) { const ta = document.createElement("textarea"); ta.value = t; document.body.appendChild(ta); ta.select(); try { document.execCommand("copy"); toast("Quote summary copied"); } catch (e2) { toast("Couldn't copy. Your browser blocked it."); } ta.remove(); }
   });
-  $("printBtn").addEventListener("click", () => window.print());
+  $("printBtn").addEventListener("click", () => { buildPrint(); window.print(); });
+  addEventListener("beforeprint", buildPrint);          // Ctrl+P too
+  addEventListener("afterprint", () => document.body.classList.remove("printing-quote"));
   wireDrop("drop0", "file0", loadFromWelcome);
   wireDrop("drop", "file", previewFile);
   let rt; addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(() => { if (S.view === "quote" && S.report) renderQuote(); if (S.view === "explore" && S.report) renderExplore(); }, 150); });
