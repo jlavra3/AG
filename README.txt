@@ -32,6 +32,8 @@ UPDATING THE CODE
 
 HOME SCREEN (Lane Quote)
   Map page (start here): pick a plant, click a destination -> opens its Lane Quote.
+  Compare Plants: pick a market and see every plant side by side (best mode, truck vs rail, break-even,
+  distance, transit, data source, rail switch routes), cheapest first, with each plant's truck route on a map.
   Lane Quote: controls (plant, destination, order size, Midwest/All) -> headline with the answer (best mode, $/MSF,
   savings, break-even delivered price, order size) -> route map + shipping option cards (truck, rail) ->
   quote details with Copy summary and Print.

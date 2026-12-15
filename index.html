@@ -6,8 +6,8 @@
 <!-- ASSET VERSION: bump the ?v= value on every file below whenever any of them changes, so browsers never mix old and new copies. -->
 <title>Duke Freight Map</title>
 <link rel="icon" href="logo.png">
-<link rel="stylesheet" href="fonts/fonts.css?v=2026.11.29-3">
-<link rel="stylesheet" href="styles.css?v=2026.11.29-3">
+<link rel="stylesheet" href="fonts/fonts.css?v=2026.12.15-1">
+<link rel="stylesheet" href="styles.css?v=2026.12.15-1">
 </head>
 <body class="no-data">
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -41,6 +41,7 @@
     <nav class="nav" aria-label="Sections">
       <a href="#explore" data-view="explore"><svg viewBox="0 0 24 24"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2zm0 0v14m6-12v14"/></svg>Map</a>
       <a href="#quote" data-view="quote"><svg viewBox="0 0 24 24"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>Lane Quote</a>
+      <a href="#compare" data-view="compare"><svg viewBox="0 0 24 24"><path d="M4 20V9m5.3 11V4m5.4 16v-8M20 20V7"/></svg>Compare Plants</a>
       <a href="#carriers" data-view="carriers"><svg viewBox="0 0 24 24"><path d="M4 6h10M4 12h16M4 18h7"/></svg>Carriers</a>
       <a href="#ranking" data-view="ranking"><svg viewBox="0 0 24 24"><path d="M5 20V10m7 10V4m7 16v-7"/></svg>Market Ranking</a>
       <a href="#assumptions" data-view="assumptions"><svg viewBox="0 0 24 24"><path d="M4 7h9m4 0h3M4 17h3m4 0h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>Assumptions</a>
@@ -127,9 +128,6 @@
       <section class="panel map-panel" aria-labelledby="mapTitle">
         <div class="panel-head">
           <h2 id="mapTitle">Route map</h2>
-          <div class="seg small" id="fitSeg" role="radiogroup" aria-label="Map view">
-            <button type="button" data-fit="lane" role="radio">This lane</button><button type="button" data-fit="region" role="radio">All markets</button>
-          </div>
         </div>
         <div class="map-wrap">
           <svg id="map" role="img" aria-label="Map of the selected lane and destination markets"></svg>
@@ -147,6 +145,30 @@
         </section>
       </aside>
     </div>
+  </section>
+
+  <!-- Compare plants: one market, every plant side by side -->
+  <section class="view" id="view-compare" data-title="Compare Plants" hidden>
+    <header class="page-head"><div>
+      <div class="kicker">Compare plants</div>
+      <h1 id="cmpTitle2">Which plant serves this market best?</h1>
+      <p class="lede">Pick a market to see the delivered freight cost from every plant, side by side. The lowest-cost plant is highlighted.</p>
+    </div></header>
+    <section class="panel cmp-bar" aria-label="Market to compare">
+      <label class="field grow"><span>Market</span><span class="ctl-in"><svg aria-hidden="true"><use href="#i-pin"/></svg><select id="cMarket"></select></span></label>
+      <label class="field"><span>Order size (MSF)</span><span class="ctl-in"><svg aria-hidden="true"><use href="#i-stack"/></svg><input id="cOrder" type="number" min="1" step="10"></span></label>
+      <div class="field"><span id="cRegionLabel">Markets listed</span><div class="seg" id="cRegion" role="radiogroup" aria-labelledby="cRegionLabel"></div></div>
+    </section>
+    <div class="verdict" id="cVerdict" aria-live="polite"></div>
+    <section class="panel compare-panel" aria-labelledby="cTblTitle">
+      <div class="panel-head"><h2 id="cTblTitle">Plant by plant</h2><span class="note">Columns are sorted cheapest first. Each plant uses its own data, fuel surcharge and tarp.</span></div>
+      <div class="table-wrap"><table class="compare plants" id="cTable"></table></div>
+    </section>
+    <section class="panel map-panel" style="margin-top:18px" aria-labelledby="cMapTitle">
+      <div class="panel-head"><h2 id="cMapTitle">Truck routes from each plant</h2></div>
+      <div class="map-wrap"><svg id="cmap" role="img" aria-label="Map of each plant's route to the market"></svg></div>
+      <div class="map-legend" id="cLegend"></div>
+    </section>
   </section>
 
   <!-- Carriers -->
@@ -266,11 +288,11 @@
 <div class="toast" id="toast" role="status" hidden></div>
 <div id="printQuote" class="print-quote" aria-hidden="true"></div>
 
-<script src="config.js?v=2026.11.29-3"></script>
-<script src="geo.js?v=2026.11.29-3"></script>
-<script src="routes.js?v=2026.11.29-3"></script>
-<script src="routing.js?v=2026.11.29-3"></script>
-<script src="model.js?v=2026.11.29-3"></script>
-<script src="app.js?v=2026.11.29-3"></script>
+<script src="config.js?v=2026.12.15-1"></script>
+<script src="geo.js?v=2026.12.15-1"></script>
+<script src="routes.js?v=2026.12.15-1"></script>
+<script src="routing.js?v=2026.12.15-1"></script>
+<script src="model.js?v=2026.12.15-1"></script>
+<script src="app.js?v=2026.12.15-1"></script>
 </body>
 </html>

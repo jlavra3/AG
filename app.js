@@ -25,8 +25,8 @@ const S = {
 };
 // Settings (not data) are remembered in this browser.
 const PREF = "dukeFreightMap.v2.prefs";
-function loadPrefs() { try { const p = JSON.parse(localStorage.getItem(PREF) || "{}"); Object.assign(S, { plant: p.plant || null, region: p.region || C.defaultRegion, marketId: p.marketId || null, order: p.order || 500, fit: p.fit || "lane", A: p.A || {}, swOverride: p.swOverride || {} }); } catch (e) {} }
-function savePrefs() { try { localStorage.setItem(PREF, JSON.stringify({ plant: S.plant, region: S.region, marketId: S.marketId, order: S.order, fit: S.fit, A: S.A, swOverride: S.swOverride })); } catch (e) {} }
+function loadPrefs() { try { const p = JSON.parse(localStorage.getItem(PREF) || "{}"); Object.assign(S, { plant: p.plant || null, region: p.region || C.defaultRegion, marketId: p.marketId || null, order: p.order || 500, fit: p.fit || "lane", cmpName: p.cmpName || null, A: p.A || {}, swOverride: p.swOverride || {} }); } catch (e) {} }
+function savePrefs() { try { localStorage.setItem(PREF, JSON.stringify({ plant: S.plant, region: S.region, marketId: S.marketId, order: S.order, fit: S.fit, cmpName: S.cmpName, A: S.A, swOverride: S.swOverride })); } catch (e) {} }
 
 /* ---------------------------------------------------------------- data */
 function useText(text, source) {
@@ -141,6 +141,7 @@ function renderAll() {
   const v = S.view;
   if (v === "quote") renderQuote();
   else if (v === "explore") renderExplore();
+  else if (v === "compare") renderCompare();
   else if (v === "carriers") renderCarriers();
   else if (v === "ranking") renderRanking();
   else if (v === "assumptions") renderAssumptions();
@@ -298,7 +299,8 @@ function pin(parent, x, y, k, fill, label, anchorRight, vb) {
 /* ---------------- interactive maps (wheel / pinch / buttons to zoom, drag to move) ---------------- */
 const MAPS = {
   quote:   { id: "map",  ar: 1.55, vb: null, def: null, key: "", wired: false },
-  explore: { id: "emap", ar: 1.75, vb: null, def: null, key: "", wired: false, hover: null }
+  explore: { id: "emap", ar: 1.75, vb: null, def: null, key: "", wired: false, hover: null },
+  compare: { id: "cmap", ar: 2, vb: null, def: null, key: "", wired: false }
 };
 function fitBox(pts, ar) {
   if (!pts.length) pts = [[0, 0], [975, 610]];
@@ -387,7 +389,8 @@ function renderMap(st, o) {
   const rOf = m => (m.pop ? 3.5 + Math.sqrt(m.pop) * 3.2 : (m.basis === "model" ? 3.4 : 3 + Math.min(2.6, Math.sqrt(m.rows.length) / 4))) * k * Math.min(1.6, Math.sqrt(zoom));
   const placed = [];
   if (d0) placed.push([d0[0] - 12 * k, d0[1] - 30 * k, d0[0] + (o.sel.name.length * 8 + 16) * k, d0[1] + 2 * k]);
-  if (o0) placed.push([o0[0] - (pm.label.length * 8 + 30) * k, o0[1] - 30 * k, o0[0] + (pm.label.length * 8 + 30) * k, o0[1] + 2 * k]);
+  if (o0 && !o.pins) placed.push([o0[0] - (pm.label.length * 8 + 30) * k, o0[1] - 30 * k, o0[0] + (pm.label.length * 8 + 30) * k, o0[1] + 2 * k]);
+  for (const pp of o.pins || []) { const [x, y] = proj(pp.ll[0], pp.ll[1]); placed.push([x - (pp.label.length * 8 + 30) * k, y - 30 * k, x + (pp.label.length * 8 + 30) * k, y + 2 * k]); }
   const vias = (o.vias || []).filter(v => v.ll).map(v => ({ ...v, xy: proj(v.ll[0], v.ll[1]) }));
   for (const v of vias) placed.push([v.xy[0] - 6 * k, v.xy[1] - 6 * k, v.xy[0] + (v.label.length * 7.2 + 12) * k, v.xy[1] + 6 * k]);
   const others = o.markets.filter(m => !o.sel || m.id !== o.sel.id).map(m => ({ m, xy: proj(m.ll[0], m.ll[1]) })).filter(z => inView(...z.xy));
@@ -424,36 +427,39 @@ function renderMap(st, o) {
     el("text", { x: v.xy[0] + 8 * k, y: v.xy[1] + 4 * k, "font-size": 11.5 * k, "stroke-width": 3.5 * k }, g).textContent = v.label;
   }
   const vb = [x0, y0, w, h], leftOfDest = o0 && d0 && d0[0] < o0[0];
-  if (o0) pin(svg, o0[0], o0[1], k, "var(--pin-o)", pm.label, !!leftOfDest, vb);
-  if (d0) pin(svg, d0[0], d0[1], k, "var(--pin-d)", o.sel.name, !!leftOfDest, vb);
+  if (o.pins) { for (const pp of o.pins) { const [x, y] = proj(pp.ll[0], pp.ll[1]); pin(svg, x, y, k, pp.fill, pp.label, !!pp.right, vb); } }
+  else {
+    if (o0) pin(svg, o0[0], o0[1], k, "var(--pin-o)", pm.label, !!leftOfDest, vb);
+    if (d0) pin(svg, d0[0], d0[1], k, "var(--pin-d)", o.sel.name, !!leftOfDest, vb);
+  }
   const rb = !st.static && $(st.id).parentElement.querySelector(".map-ctl [data-z=reset]"); if (rb) rb.classList.toggle("on", !!st.vb);
 }
 
 const PIN_SVG = c => `<svg viewBox="0 0 20 26"><path d="M10 25C8 19 1 15 1 9a9 9 0 1 1 18 0c0 6-7 10-9 16z" fill="${c}"/></svg>`;
-function legendHTML(withRoutes) {
-  return `<span>${PIN_SVG("var(--pin-o)")}Origin plant</span>${withRoutes ? `<span>${PIN_SVG("var(--pin-d)")}Destination</span>
-    <span><i class="line" style="border-color:var(--truck)"></i>Truck route (est.)</span>
-    <span><i class="line" style="border-color:var(--rail);border-top-style:dashed"></i>Rail route (est.)</span><span><i class="dia"></i>Rail switching city</span>` : ""}
-    <span><i style="background:var(--truck)"></i>Truck cheaper</span><span><i style="background:var(--rail)"></i>Rail cheaper</span>
+function legendHTML(mode) {
+  const dots = `<span><i style="background:var(--truck)"></i>Truck cheaper</span><span><i style="background:var(--rail)"></i>Rail cheaper</span>
     <span><i style="border:2px solid var(--muted)"></i>Hollow: no rate data</span><span><i style="border:1.5px dashed var(--ink)"></i>Proposal target</span>`;
+  const routes = `<span><i class="line" style="border-color:var(--truck)"></i>Truck route (est.)</span>`;
+  if (mode === "explore") return `<span>${PIN_SVG("var(--pin-o)")}Origin plant</span>${dots}`;
+  if (mode === "compare") return `<span>${PIN_SVG("var(--pin-o)")}Plant</span><span>${PIN_SVG("var(--pin-d)")}Destination</span>${routes}<span><i class="line" style="border-color:var(--good)"></i>Lowest-cost plant</span>`;
+  return `<span>${PIN_SVG("var(--pin-o)")}Origin plant</span><span>${PIN_SVG("var(--pin-d)")}Destination</span>${routes}
+    <span><i class="line" style="border-color:var(--rail);border-top-style:dashed"></i>Rail route (est.)</span><span><i class="dia"></i>Rail switching city</span>`;
 }
 
 function drawMap(sel, F) {
   const st = MAPS.quote, pm = PM();
-  const fitPts = [proj(sel.ll[0], sel.ll[1])];
-  if (pm.origin) fitPts.push(proj(pm.origin[0], pm.origin[1]));
-  if (S.fit === "lane") { for (const r of [F.rt.road, ...F.rails]) if (r) for (let i = 0; i < r.pts.length; i += 3) fitPts.push(proj(r.pts[i][1], r.pts[i][0])); }
-  else for (const m of visibleMarkets()) fitPts.push(proj(m.ll[0], m.ll[1]));
   const routesList = [];
   if (F.hasRail) F.rails.forEach(r => routesList.push({ pts: r.pts, cls: "rail" + (r.primary ? "" : " alt") }));
   if (F.rt.road) routesList.push({ pts: F.rt.road.pts, cls: "truck" });
   const vias = F.hasRail ? F.rails.filter(r => r.route && r.route.viaLL).map(r => ({ ll: r.route.viaLL, label: "Switch: " + r.route.via.split(",")[0] })) : [];
   const laneFit = [proj(sel.ll[0], sel.ll[1])]; if (pm.origin) laneFit.push(proj(pm.origin[0], pm.origin[1]));
   for (const r of [F.rt.road, ...(F.hasRail ? F.rails : [])]) if (r) for (let i = 0; i < r.pts.length; i += 3) laneFit.push(proj(r.pts[i][1], r.pts[i][0]));
-  st.printOpts = { key: "print", sel, markets: visibleMarkets(), fitPts: laneFit, routes: routesList, vias, onPick: () => {} };
-  renderMap(st, { key: [S.plant, sel.id, S.fit, S.region].join("|"), sel, markets: visibleMarkets(), fitPts, routes: routesList, vias, onPick: m => selectMarket(m.id) });
-  $("mapLegend").innerHTML = legendHTML(true);
-  document.querySelectorAll("#fitSeg button").forEach(b => b.setAttribute("aria-checked", b.dataset.fit === S.fit));
+  for (const v of vias) laneFit.push(proj(v.ll[0], v.ll[1]));
+  // just the lane: origin, destination, routes and switching cities (no other market dots)
+  const opts = { sel, markets: [], fitPts: laneFit, routes: routesList, vias, onPick: () => {} };
+  st.printOpts = { ...opts, key: "print" };
+  renderMap(st, { ...opts, key: [S.plant, sel.id, S.region].join("|") });
+  $("mapLegend").innerHTML = legendHTML("lane");
 }
 function tip(html, e) {
   const t = $("tip");
@@ -497,7 +503,7 @@ function renderExplore() {
   renderMap(st, { key: [S.plant, S.region].join("|"), sel: null, markets: vis, fitPts, hoverRoute, pickText: "Click to open the lane quote",
     onPick: m => openLane(m.id),
     onHover: m => { if (st.hover === m.id) return; st.hover = m.id; showPreview(m); renderExplore(); } });
-  $("eLegend").innerHTML = legendHTML(false) + `<span><i class="line" style="border-color:var(--truck);opacity:.6"></i>Truck route of the destination you point at</span>`;
+  $("eLegend").innerHTML = legendHTML("explore") + `<span><i class="line" style="border-color:var(--truck);opacity:.6"></i>Truck route of the destination you point at</span>`;
   if (!hov) showPreview(null);
 }
 function showPreview(m) { $("xPreview").innerHTML = previewHTML(m); const b = $("xOpen"); if (b) b.onclick = () => openLane(m.id); }
@@ -579,6 +585,84 @@ function buildPrint() {
     $("pqMap").style.height = mapIn + "in";
     renderMap({ id: "pqMap", ar: 7.6 / mapIn, pxW: 690, vb: null, def: null, key: "", static: true }, MAPS.quote.printOpts); // pxW < real width = slightly larger labels on paper
   }
+}
+
+/* ---------------------------------------------------------------- render: compare plants */
+function withPlant(p, fn) { const old = S.plant; S.plant = p; try { return fn(); } finally { S.plant = old; } }
+// every market name any plant can reach in the current region
+function compareNames() {
+  const names = new Map();
+  for (const p of plantList()) withPlant(p, () => { for (const m of visibleMarkets()) { if (!names.has(m.name)) names.set(m.name, { name: m.name, key: m.key }); } });
+  return [...names.values()].sort((a, b) => a.name.localeCompare(b.name));
+}
+function compareRows() {
+  return plantList().map(p => withPlant(p, () => {
+    const pm = PM(), m = pm.markets.find(x => x.name === S.cmpName);
+    if (!m) return { p, pm, m: null };
+    const F = laneFacts(m), q = F.q;
+    return { p, pm, m, F, q, best: q.best, mode: F.hasRail ? q.cheaper : "truck" };
+  })).sort((a, b) => (a.m ? a.best : 1e12) - (b.m ? b.best : 1e12));
+}
+function openPlantLane(p, id) { S.plant = p; S.marketId = id; S.showEst = null; location.hash = "#quote"; }
+function renderCompare() {
+  const names = compareNames();
+  if (!S.cmpName || !names.some(n => n.name === S.cmpName)) S.cmpName = (market() || names[0] || {}).name;
+  const tg = names.filter(n => n.key), rest = names.filter(n => !n.key);
+  $("cMarket").innerHTML = [["Proposal target markets", tg], ["Other markets", rest]].filter(g => g[1].length)
+    .map(([lab, l]) => `<optgroup label="${lab}">${l.map(n => `<option${n.name === S.cmpName ? " selected" : ""}>${esc(n.name)}</option>`).join("")}</optgroup>`).join("");
+  if (document.activeElement !== $("cOrder")) $("cOrder").value = S.order;
+  $("cRegion").innerHTML = Object.keys(C.regions).map(r => `<button type="button" role="radio" aria-checked="${r === S.region}" data-region="${esc(r)}">${esc(r)}</button>`).join("");
+  $("cmpTitle2").textContent = `Which plant serves ${S.cmpName} best?`;
+
+  const rows = compareRows(), ok = rows.filter(r => r.m), win = ok[0], second = ok[1];
+  const modeName = r => r.mode === "rail" ? "Rail" : "Truck";
+  $("cVerdict").innerHTML = !win ? `<div><div class="vmain">No plant has a price for ${esc(S.cmpName)}.</div></div>` : `
+    <div class="vicon">${icon(win.mode === "rail" ? "i-train" : "i-truck")}</div>
+    <div>
+      <div class="vmain">${esc(win.pm.label)} is the lowest-cost plant: ${modeName(win)} at ${fm(win.best, 2)} per MSF</div>
+      <div class="vsub">${second ? `That's <b>${fm(second.best - win.best, 2)}/MSF</b> (${fm((second.best - win.best) * win.F.p.order)} on a ${fn(win.F.p.order)} MSF order) less than the next best, ${esc(second.pm.label)} by ${modeName(second).toLowerCase()} at ${fm(second.best, 2)}/MSF.` : "It's the only plant that can be priced to this market."}</div>
+      ${win.mode === "rail" && win.m.railBasis === "model" ? `<div class="vwarn">${esc(win.pm.label)}'s rail figure is a rough estimate (no rail rates to this market). Check rail before quoting.</div>` : ""}
+    </div>
+    <div class="vkpi"><div class="k">Break-even delivered price</div><div class="v">${fm(win.q.breakEven, 2)}<small> /MSF</small></div><div class="k">from ${esc(win.pm.label)}</div></div>`;
+
+  const cols = rows;
+  const maxMsf = Math.max(1, ...ok.map(r => Math.max(r.q.tMsf, isFinite(r.q.rMsf) ? r.q.rMsf : 0)));
+  const cell = (r, html) => `<td class="${r === win ? "win" : ""}">${r.m ? html : ""}</td>`;
+  const bar = (cls, v, isWin) => `<div class="mb ${cls}${isWin ? " win" : ""}"><div class="tr"><div style="width:${(v / maxMsf * 100).toFixed(1)}%"></div></div><span>${fm(v, 2)}</span></div>`;
+  const line = (lab, f) => `<tr><th scope="row">${lab}</th>${cols.map(r => cell(r, r.m ? f(r) : "")).join("")}</tr>`;
+  const src = r => r.m.basis === "model" ? `<span class="src model">Estimate</span>` : `<span class="src ${basisClass(r.m.basis)}">${basisText(r.m)}</span>`;
+  const rsrc = r => !r.F.hasRail ? "—" : r.m.railBasis === "history" ? `<span class="src ship">${plural(r.m.railN, "rail rate")}</span>` : `<span class="src model">Estimate</span>`;
+  $("cTable").innerHTML = `<colgroup><col class="lab">${cols.map(() => "<col>").join("")}</colgroup>
+    <thead><tr><th></th>${cols.map((r, i) => `<th scope="col" class="${r === win ? "win" : ""}"><div class="mode"><div><div class="nm">${esc(r.pm.label)}</div><div class="eq">${r.m ? `#${i + 1} of ${ok.length}` : "No price for this market"}</div></div>${r === win ? `<span class="pill win">${icon("i-check")}Lowest cost</span>` : ""}</div></th>`).join("")}</tr></thead>
+    <tbody>
+      <tr><th scope="row">Best option</th>${cols.map(r => cell(r, r.m ? `<span class="big">${fm(r.best, 2)}<small> /MSF</small></span><span class="sub">by ${modeName(r).toLowerCase()}</span>` : "")).join("").replace(/<td class="">(?=<\/td>)/g, '<td class="na">Not in this plant\'s data. No shipments or quotes to this city')}</tr>
+      ${line("Truck vs rail ($/MSF)", r => bar("t", r.q.tMsf, r.mode === "truck" && r.F.hasRail) + (r.F.hasRail ? bar("r" + (r.m.railBasis === "model" ? " est" : ""), r.q.rMsf, r.mode === "rail") : `<div class="mb r"><div></div><span style="color:var(--muted)">no rail</span></div>`))}
+      ${line("More than lowest", r => r === win ? `<b style="color:var(--good)">Lowest</b>` : `+${fm(r.best - win.best, 2)}/MSF<span class="sub">+${fm((r.best - win.best) * r.F.p.order)} on the order</span>`)}
+      ${line("Order total (best mode)", r => `${fm(r.mode === "rail" ? r.q.rTot : r.q.tTot)}<span class="sub">${r.mode === "rail" ? plural(r.q.cars, "railcar") : plural(r.q.trucks, "truck")}</span>`)}
+      ${line("Break-even delivered price", r => `${fm(r.q.breakEven, 2)}<span class="sub">per MSF</span>`)}
+      ${line("Distance", r => `${fn(r.m.mi)} road mi${r.m.miSource === "est" ? " (est.)" : ""}<span class="sub">${r.F.hasRail ? (isFinite(r.m.railMi) ? fn(r.m.railMi) + " rail mi" : "~" + fn(r.F.railMiles) + " rail mi (est.)") : "no rail"}</span>`)}
+      ${line("Transit (est.)", r => `Truck ~${plural(r.F.truckDays, "day")}<span class="sub">${r.F.hasRail ? "Rail ~" + plural(r.F.railDays, "day") : ""}</span>`)}
+      ${line("Truck priced from", src)}
+      ${line("Rail priced from", rsrc)}
+      ${line("Rail switch routes", r => !r.F.hasRail ? "—" : r.m.railRoutes && r.m.railRoutes.length ? r.m.railRoutes.map(x => `${esc(routeName(x))} <span class="sub" style="display:inline">${fm(x.car)}/car</span>`).join("<br>") : "Direct (estimate)")}
+      <tr class="acts"><th></th>${cols.map(r => `<td class="${r === win ? "win" : ""}">${r.m ? `<button class="btn ghost small" type="button" data-open="${esc(r.p)}" data-id="${esc(r.m.id)}">Open lane quote ${icon("i-arrow")}</button>` : ""}</td>`).join("")}</tr>
+    </tbody>`;
+
+  // map: every plant's truck route to the market, lowest-cost plant in green
+  const dest = ok[0] ? ok[0].m : null, st = MAPS.compare;
+  if (dest) {
+    const routesList = [], pins = [], fitPts = [proj(dest.ll[0], dest.ll[1])];
+    for (const r of ok.slice().reverse()) {
+      if (!r.pm.origin) continue;
+      const rd = RT && RT.estimate("road", r.pm.origin, r.m.ll);
+      if (rd) { routesList.push({ pts: rd.pts, cls: "truck" + (r === win ? " best" : " other") }); for (let i = 0; i < rd.pts.length; i += 4) fitPts.push(proj(rd.pts[i][1], rd.pts[i][0])); }
+      pins.push({ ll: r.pm.origin, label: r.pm.label + (r === win ? " ✓" : ""), fill: r === win ? "var(--good)" : "var(--pin-o)" });
+      fitPts.push(proj(r.pm.origin[0], r.pm.origin[1]));
+    }
+    pins.push({ ll: dest.ll, label: S.cmpName, fill: "var(--pin-d)" });
+    renderMap(st, { key: "cmp|" + S.cmpName + "|" + S.region, sel: null, markets: [], fitPts, routes: routesList, vias: [], pins, onPick: () => {} });
+  }
+  $("cLegend").innerHTML = legendHTML("compare");
 }
 
 /* ---------------------------------------------------------------- render: carriers */
@@ -778,14 +862,14 @@ async function previewFile(file) {
 }
 
 /* ---------------------------------------------------------------- routing + events */
-const VIEWS = ["explore", "quote", "carriers", "ranking", "assumptions", "method", "data"];
+const VIEWS = ["explore", "quote", "compare", "carriers", "ranking", "assumptions", "method", "data"];
 function route() {
   const v = (location.hash || "#explore").slice(1);
   S.view = VIEWS.includes(v) ? v : "explore";
   for (const id of VIEWS) $("view-" + id).hidden = id !== S.view;
   document.querySelectorAll(".nav a").forEach(a => { if (a.dataset.view === S.view && S.report) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); });
   document.title = S.report ? `${$("view-" + S.view).dataset.title} · Duke Freight Map` : "Load data · Duke Freight Map";
-  $("controls").classList.toggle("hide", S.view === "data" || S.view === "explore");
+  $("controls").classList.toggle("hide", S.view === "data" || S.view === "explore" || S.view === "compare");
   $("sidebar").classList.remove("open"); $("menuBtn").setAttribute("aria-expanded", "false");
 }
 function wireDrop(dropId, inputId, handler) {
@@ -802,9 +886,12 @@ function wire() {
   $("region").addEventListener("click", e => { const b = e.target.closest("button[data-region]"); if (!b) return; S.region = b.dataset.region; renderAll(); });
   $("xPlant").addEventListener("click", e => { const b = e.target.closest("button[data-plant]"); if (!b) return; const name = (market() || {}).name; S.plant = b.dataset.plant; const m = PM().markets.find(x => x.name === name); S.marketId = m ? m.id : null; MAPS.explore.hover = null; renderAll(); });
   $("xRegion").addEventListener("click", e => { const b = e.target.closest("button[data-region]"); if (!b) return; S.region = b.dataset.region; MAPS.explore.hover = null; renderAll(); });
+  $("cMarket").addEventListener("change", e => { S.cmpName = e.target.value; renderAll(); });
+  $("cOrder").addEventListener("input", e => { const v = parseFloat(e.target.value); if (v > 0) { S.order = v; $("order").value = v; renderAll(); } });
+  $("cRegion").addEventListener("click", e => { const b = e.target.closest("button[data-region]"); if (!b) return; S.region = b.dataset.region; renderAll(); });
+  $("cTable").addEventListener("click", e => { const b = e.target.closest("button[data-open]"); if (b) openPlantLane(b.dataset.open, b.dataset.id); });
   $("xDest").addEventListener("change", e => { if (e.target.value) openLane(e.target.value); });
   $("emap").addEventListener("mouseleave", () => { if (MAPS.explore.hover) { MAPS.explore.hover = null; renderExplore(); } });
-  $("fitSeg").addEventListener("click", e => { const b = e.target.closest("button[data-fit]"); if (!b) return; S.fit = b.dataset.fit; renderAll(); });
   $("dest").addEventListener("change", e => selectMarket(e.target.value));
   $("order").addEventListener("input", e => { const v = parseFloat(e.target.value); if (v > 0) { S.order = v; renderAll(); } });
   for (const f of AFIELDS) $(f).addEventListener("input", e => { const v = parseFloat(e.target.value); if (isFinite(v)) S.A[f] = v; else delete S.A[f]; renderAll(); });
@@ -825,7 +912,7 @@ function wire() {
   addEventListener("afterprint", () => document.body.classList.remove("printing-quote"));
   wireDrop("drop0", "file0", loadFromWelcome);
   wireDrop("drop", "file", previewFile);
-  let rt; addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(() => { if (S.view === "quote" && S.report) renderQuote(); if (S.view === "explore" && S.report) renderExplore(); }, 150); });
+  let rt; addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(() => { if (S.view === "quote" && S.report) renderQuote(); if (S.view === "explore" && S.report) renderExplore(); if (S.view === "compare" && S.report) renderCompare(); }, 150); });
 }
 
 boot();

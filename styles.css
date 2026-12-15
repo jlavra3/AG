@@ -372,6 +372,28 @@ thead th{font-size:13px;font-weight:600;color:var(--muted);background:var(--pane
 @media (max-width:1180px){.explore-grid{grid-template-columns:minmax(0,1fr)}.preview{position:static}.explore-bar{grid-template-columns:1fr 1fr}.explore-bar .grow{grid-column:1/-1}}
 @media (max-width:860px){.explore-bar{grid-template-columns:minmax(0,1fr)}.map-hint{display:none}#emap{aspect-ratio:1.1}.rroute{flex-direction:column}.rroute .rp{text-align:left}}
 
+
+/* ---------- compare plants ---------- */
+.cmp-bar{display:grid;grid-template-columns:minmax(260px,1.4fr) minmax(150px,.6fr) auto;gap:14px 18px;align-items:end;margin-bottom:18px;padding:16px 18px}
+table.compare.plants{min-width:860px}
+table.compare.plants col.lab{width:190px}
+table.compare.plants td{vertical-align:top}
+table.compare.plants .mode{align-items:flex-start;flex-wrap:wrap;gap:6px 10px}
+table.compare.plants .pill{margin-left:0}
+table.compare.plants .mb{grid-template-columns:1fr 64px}
+#cmap{width:100%;height:auto;display:block;aspect-ratio:2;background:var(--water)}
+#cmap .state{fill:var(--land);stroke:var(--land-line);stroke-width:.7;vector-effect:non-scaling-stroke}
+#cmap .state.in{fill:var(--land-hi)}
+#cmap .stlabel{font-family:var(--font);font-weight:600;fill:var(--muted);opacity:.55;letter-spacing:.06em;pointer-events:none}
+#cmap .route{fill:none;stroke-linecap:round;stroke-linejoin:round;vector-effect:non-scaling-stroke}
+#cmap .route.casing{stroke:var(--panel);stroke-width:7}
+#cmap .route.truck{stroke:var(--truck);stroke-width:3}
+#cmap .route.truck.other{opacity:.55}
+#cmap .route.truck.best{stroke:var(--good);stroke-width:4.2}
+#cmap .pin text{font-family:var(--font);font-weight:700;fill:var(--ink);paint-order:stroke;stroke:var(--panel);stroke-linejoin:round;pointer-events:none}
+@media (max-width:1180px){.cmp-bar{grid-template-columns:1fr 1fr}.cmp-bar .grow{grid-column:1/-1}}
+@media (max-width:860px){.cmp-bar{grid-template-columns:minmax(0,1fr)}#cmap{aspect-ratio:1.2}}
+
 /* ---------- responsive ---------- */
 @media (max-width:1280px){
   .controls{grid-template-columns:repeat(3,minmax(0,1fr))}
