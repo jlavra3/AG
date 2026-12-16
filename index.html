@@ -6,8 +6,8 @@
 <!-- ASSET VERSION: bump the ?v= value on every file below whenever any of them changes, so browsers never mix old and new copies. -->
 <title>Sales Logistics Tool</title>
 <link rel="icon" href="logo.png">
-<link rel="stylesheet" href="fonts/fonts.css?v=2026.12.16-2">
-<link rel="stylesheet" href="styles.css?v=2026.12.16-2">
+<link rel="stylesheet" href="fonts/fonts.css?v=2026.12.16-3">
+<link rel="stylesheet" href="styles.css?v=2026.12.16-3">
 </head>
 <body class="no-data">
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -88,12 +88,12 @@
   <section class="view" id="view-explore" data-title="Map" hidden>
     <header class="page-head"><div>
       <h1>Choose a lane</h1>
-      <p class="lede">Pick the origin plant, then click any destination on the map to open its lane quote. Scroll or pinch to zoom, and drag to move around.</p>
+      <p class="lede">Pick the origin plant, then click a destination to select it. Click it again, or use Open lane quote, to open the full quote. Scroll or pinch to zoom, and drag to move around.</p>
     </div></header>
     <section class="panel explore-bar" aria-label="Map options">
       <div class="field"><span id="xPlantLabel">1. Origin plant</span><div class="seg wrapseg" id="xPlant" role="radiogroup" aria-labelledby="xPlantLabel"></div></div>
       <div class="field"><span id="xRegionLabel">Destinations shown</span><div class="seg" id="xRegion" role="radiogroup" aria-labelledby="xRegionLabel"></div></div>
-      <label class="field grow"><span>2. Destination (click the map, or pick here)</span><span class="ctl-in"><svg aria-hidden="true"><use href="#i-pin"/></svg><select id="xDest"></select></span></label>
+      <label class="field grow"><span>2. Destination (click the map to select, or pick here)</span><span class="ctl-in"><svg aria-hidden="true"><use href="#i-pin"/></svg><select id="xDest"></select></span></label>
     </section>
     <div class="explore-grid">
       <section class="panel map-panel">
@@ -161,7 +161,7 @@
     </section>
     <div class="verdict" id="cVerdict" aria-live="polite"></div>
     <section class="panel compare-panel" aria-labelledby="cTblTitle">
-      <div class="panel-head"><h2 id="cTblTitle">Plant by plant</h2><span class="note">Columns are sorted cheapest first. Each plant uses its own data, fuel surcharge and tarp. Striped bars are estimates.</span></div>
+      <div class="panel-head"><h2 id="cTblTitle">Plant by plant</h2><span class="note">Cheapest first, using median rates. Each plant uses its own data, fuel surcharge and tarp. Striped bars are estimates.</span></div>
       <div class="table-wrap"><table class="compare plants" id="cTable"></table></div>
     </section>
     <section class="panel map-panel" style="margin-top:18px" aria-labelledby="cMapTitle">
@@ -189,7 +189,7 @@
     <header class="page-head"><div>
       <div class="kicker">Market ranking for this order</div>
       <h1 id="rankTitle">—</h1>
-      <p class="lede">Every market, cheapest first. Truck and rail sit side by side on the same scale. Click a row to open that lane, or a column heading to sort.</p>
+      <p class="lede">Every market, cheapest first, using <b>median</b> rates (typical, not the lowest quote). Truck and rail sit side by side on the same scale. Click a row to open that lane, or a column heading to sort.</p>
     </div></header>
     <div class="panel">
       <div class="rank-legend"><span><i class="sw t"></i>Truck $/MSF</span><span><i class="sw r"></i>Rail $/MSF</span><span><b style="color:var(--ink);font-weight:600">Solid</b> = priced from rate data</span><span><i class="sw t est"></i><i class="sw r est"></i><b style="color:var(--ink);font-weight:600">Striped</b> = estimate (no rates for that lane)</span><span>* estimated road miles</span></div>
@@ -291,11 +291,11 @@
 <div class="toast" id="toast" role="status" hidden></div>
 <div id="printQuote" class="print-quote" aria-hidden="true"></div>
 
-<script src="config.js?v=2026.12.16-2"></script>
-<script src="geo.js?v=2026.12.16-2"></script>
-<script src="routes.js?v=2026.12.16-2"></script>
-<script src="routing.js?v=2026.12.16-2"></script>
-<script src="model.js?v=2026.12.16-2"></script>
-<script src="app.js?v=2026.12.16-2"></script>
+<script src="config.js?v=2026.12.16-3"></script>
+<script src="geo.js?v=2026.12.16-3"></script>
+<script src="routes.js?v=2026.12.16-3"></script>
+<script src="routing.js?v=2026.12.16-3"></script>
+<script src="model.js?v=2026.12.16-3"></script>
+<script src="app.js?v=2026.12.16-3"></script>
 </body>
 </html>
