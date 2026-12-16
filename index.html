@@ -3,11 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- Security policy: only files from this folder may load, and the page cannot send data anywhere. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
 <!-- Bump every ?v= below when any file changes, so browsers don't mix cached copies. -->
 <title>Sales Logistics Tool</title>
 <link rel="icon" href="logo.png">
-<link rel="stylesheet" href="fonts/fonts.css?v=2026.12.16-6">
-<link rel="stylesheet" href="styles.css?v=2026.12.16-6">
+<link rel="stylesheet" href="fonts/fonts.css?v=2026.12.16-7">
+<link rel="stylesheet" href="styles.css?v=2026.12.16-7">
 </head>
 <body class="no-data">
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -291,11 +294,11 @@
 <div class="toast" id="toast" role="status" hidden></div>
 <div id="printQuote" class="print-quote" aria-hidden="true"></div>
 
-<script src="config.js?v=2026.12.16-6"></script>
-<script src="geo.js?v=2026.12.16-6"></script>
-<script src="routes.js?v=2026.12.16-6"></script>
-<script src="routing.js?v=2026.12.16-6"></script>
-<script src="model.js?v=2026.12.16-6"></script>
-<script src="app.js?v=2026.12.16-6"></script>
+<script src="config.js?v=2026.12.16-7"></script>
+<script src="geo.js?v=2026.12.16-7"></script>
+<script src="routes.js?v=2026.12.16-7"></script>
+<script src="routing.js?v=2026.12.16-7"></script>
+<script src="model.js?v=2026.12.16-7"></script>
+<script src="app.js?v=2026.12.16-7"></script>
 </body>
 </html>

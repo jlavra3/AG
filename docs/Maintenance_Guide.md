@@ -38,6 +38,8 @@ No programming is needed for any of these. A text editor such as Notepad is enou
 
 Keep every file in the same folder structure. The tool will not work if files are separated.
 
+`index.html` also contains a security policy line (`Content-Security-Policy`). It blocks the page from loading anything from outside the folder and from sending data anywhere. Keep it in place. See the Security Overview for details.
+
 # Deployment
 
 ## Recommended: a shared network drive
@@ -159,7 +161,7 @@ The key on the left (`"Duke"`) must match the **Plant** column in the CSV. Match
 Browsers keep copies of the files they have already loaded. `index.html` loads every file with a version tag, for example:
 
 ```html
-<script src="config.js?v=2026.12.16-6"></script>
+<script src="config.js?v=2026.12.16-7"></script>
 ```
 
 After changing **any** file, open `index.html` and change that value on **every** line where it appears, for example to `2027.01.15-1`. Use find and replace. Otherwise some users may see a mix of old and new files. Users can also press **Ctrl+F5** to force a full reload.
