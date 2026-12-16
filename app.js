@@ -212,7 +212,7 @@ function renderQuote() {
     ["Distance", `${fn(m.mi)} mi<span class="sub">${m.miSource === "est" ? "road miles, estimated" : "road miles from rate data"}</span>`, isFinite(m.railMi) ? `${fn(m.railMi)} mi<span class="sub">rail miles from rate data</span>` : `~${fn(F.railMiles)} mi<span class="sub">rail corridor, mapped estimate</span>`, ""],
     ["Transit time", `~${plural(F.truckDays, "day")}<span class="sub">at ${fn(p.truckMpd)} mi/day</span>`, `~${plural(F.railDays, "day")}<span class="sub">assumed: ${fn(p.railDays, p.railDays % 1 ? 1 : 0)} terminal days + ${fn(p.railMpd)} mi/day</span>`, hasR && dayGap ? `<b>${dayGap > 0 ? "Truck" : "Rail"} ~${plural(Math.abs(dayGap), "day")} faster</b>` : ""],
     ["Priced from", srcT, srcR, ""],
-    [m.railRoutes && m.railRoutes.length ? "Price range & rail routes" : "Price range", `${fm(q.lo)} – ${fm(q.hi)}<span class="sub">per load, ${m.laneCarriers.length >= 2 ? "across carriers on this lane" : "likely range"}</span>`, railRouteCell(m, F), m.railRoutes && m.railRoutes.length > 1 ? `<b>${esc(routeName(m.railRoutes[0]))}</b> is the cheapest switch route` : ""],
+    [m.railRoutes && m.railRoutes.length ? "Price range & rail routes" : "Price range", `${fm(truckMsf(F, q.lo), 2)} – ${fm(truckMsf(F, q.hi), 2)}<span class="sub">per MSF, ${m.laneCarriers.length >= 2 ? "across carriers on this lane" : "likely range"} (${fm(q.lo)} – ${fm(q.hi)} per load)</span>`, railRouteCell(m, F), m.railRoutes && m.railRoutes.length > 1 ? `<b>${esc(routeName(m.railRoutes[0]))}</b> is the cheapest switch route` : ""],
     ["Cost build-up", `<div class="parts">${tParts.map(([n, v, c]) => `<span><i style="background:${c}"></i>${n}${n === "Fuel surcharge" ? ` (${fm(p.fsc, 2)}/mi)` : ""}<b>${fm(v)}</b></span>`).join("")}${F.cars.length ? `<span style="color:var(--muted)">Lowest on lane: ${esc(F.cars[0].name)}<b>${fm(F.cars[0].tot)}</b></span>` : ""}</div>`,
       `<div class="parts"><span><i style="background:var(--rail)"></i>Rail rate per car<b>${fm(railRate)}</b></span><span><i style="background:var(--fuel)"></i>Switches (${q.swn} × ${fm(p.swCharge)})<b>${fm(q.swn * p.swCharge)}</b></span><span><i style="background:var(--tarp)"></i>Last mile${p.noSiding ? "" : " (customer has siding)"}<b>${fm(q.last)}</b></span></div>`, `Truck per load, rail per car. Last mile is for the whole order.`],
     ["", `<div class="cell-actions"><a class="btn ghost small" href="#carriers">Compare ${m.laneCarriers.length ? plural(m.laneCarriers.length, "carrier") : "carriers"} ${icon("i-arrow")}</a></div>`, `<div class="cell-actions"><a class="btn ghost small" href="#assumptions">Rail assumptions ${icon("i-arrow")}</a></div>`, ""]
@@ -236,13 +236,17 @@ function renderQuote() {
 }
 
 const routeName = r => r.via ? "VIA " + r.via : "Direct";
+// a price per truckload or per railcar, as $/MSF of the current order (whole loads, plus rail last mile)
+const truckMsf = (F, perLoad) => perLoad * F.q.trucks / F.p.order;
+const railMsf = (F, perCar) => (perCar * F.q.cars + F.q.last) / F.p.order;
 // rail price for each switching route on this lane (per car and per MSF of the order)
 function railRouteCell(m, F) {
   const { p, q } = F;
-  if (!m.railRoutes || !m.railRoutes.length) return `${Math.round(F.rLo) !== Math.round(F.rHi) ? `${fm(F.rLo)} – ${fm(F.rHi)}` : fm(F.rLo)}<span class="sub">per railcar, estimated range</span>`;
+  if (!m.railRoutes || !m.railRoutes.length) return `${Math.round(F.rLo) !== Math.round(F.rHi) ? `${fm(railMsf(F, F.rLo), 2)} – ${fm(railMsf(F, F.rHi), 2)}` : fm(railMsf(F, F.rLo), 2)}<span class="sub">per MSF, estimated range (${fm(F.rLo)} – ${fm(F.rHi)} per railcar)</span>`;
   const rows = m.railRoutes.map((r, i) => {
     const car = r.car * (1 + p.railChg) + q.swn * p.swCharge, msf = (car * q.cars + q.last) / p.order;
-    return `<div class="rroute${i === 0 && m.railRoutes.length > 1 ? " best" : ""}"><div><b>${esc(routeName(r))}</b><span class="sub">${plural(r.n, "rate")}${r.lo !== r.hi ? ` · ${fm(r.lo)}–${fm(r.hi)}` : ""} · ${fn(r.mi)} rail mi${r.carriers && r.carriers.length ? " · " + esc(r.carriers.join(", ")) : ""}</span></div><div class="rp">${fm(car)}<span class="sub">/car · ${fm(msf, 2)}/MSF</span></div></div>`;
+    const adj = x => x * (1 + p.railChg) + q.swn * p.swCharge;
+    return `<div class="rroute${i === 0 && m.railRoutes.length > 1 ? " best" : ""}"><div><b>${esc(routeName(r))}</b><span class="sub">${plural(r.n, "rate")}${r.lo !== r.hi ? ` · ${fm(railMsf(F, adj(r.lo)), 2)}–${fm(railMsf(F, adj(r.hi)), 2)}/MSF` : ""} · ${fn(r.mi)} rail mi${r.carriers && r.carriers.length ? " · " + esc(r.carriers.join(", ")) : ""}</span></div><div class="rp">${fm(msf, 2)}<span class="sub">/MSF · ${fm(car)}/car</span></div></div>`;
   }).join("");
   return `<div class="rroutes">${rows}</div>${m.railRoutes.length > 1 ? `<span class="sub">The rail price above is the median across all routes.</span>` : ""}`;
 }
@@ -522,11 +526,11 @@ function buildPrint() {
   const truckSrc = m.basis === "model" ? "Estimate (no rate data for lane)" : basisText(m);
   const railSrc = !hasR ? "—" : m.railBasis === "history" ? `${plural(m.railN, "rail rate")}` : "Estimate (cost line)";
   const routesHTML = hasR && m.railRoutes && m.railRoutes.length
-    ? `<table class="pq-mini"><thead><tr><th>Switch route</th><th>$/car</th><th>$/MSF</th></tr></thead><tbody>${m.railRoutes.map((r, i) => {
+    ? `<table class="pq-mini"><thead><tr><th>Switch route</th><th>$/MSF</th><th>$/car</th></tr></thead><tbody>${m.railRoutes.map((r, i) => {
         const car = r.car * (1 + p.railChg) + q.swn * p.swCharge, msf = (car * q.cars + q.last) / p.order;
-        return `<tr${i === 0 && m.railRoutes.length > 1 ? ' class="w"' : ""}><td>${esc(routeName(r))}<span>${plural(r.n, "rate")} · ${fn(r.mi)} rail mi</span></td><td>${fm(car)}</td><td>${fm(msf, 2)}</td></tr>`; }).join("")}</tbody></table>
+        return `<tr${i === 0 && m.railRoutes.length > 1 ? ' class="w"' : ""}><td>${esc(routeName(r))}<span>${plural(r.n, "rate")} · ${fn(r.mi)} rail mi</span></td><td>${fm(msf, 2)}</td><td>${fm(car)}</td></tr>`; }).join("")}</tbody></table>
        ${m.railRoutes.length > 1 ? `<p class="pq-fine">Rail price above is the median across routes; cheapest route highlighted.</p>` : ""}`
-    : hasR ? `<p class="pq-fine">${fm(q.perCar)} per railcar (${m.railBasis === "history" ? "median of rates" : "estimate, likely " + fm(F.rLo) + "–" + fm(F.rHi)}). Switches: ${q.swn ? q.swn + " × " + fm(p.swCharge) : "none"}. Last mile: ${p.noSiding ? fm(q.last) : "customer has siding"}.</p>`
+    : hasR ? `<p class="pq-fine">${fm(q.perCar)} per railcar (${m.railBasis === "history" ? "median of rates" : "estimate, likely " + fm(railMsf(F, F.rLo), 2) + "–" + fm(railMsf(F, F.rHi), 2) + "/MSF"}). Switches: ${q.swn ? q.swn + " × " + fm(p.swCharge) : "none"}. Last mile: ${p.noSiding ? fm(q.last) : "customer has siding"}.</p>`
     : `<p class="pq-fine">${esc(pm.label)} has no rail rates in the data.</p>`;
   const verdict = hasR
     ? `<b>${best === "rail" ? "Rail" : "Truck"} is cheaper by ${fm(diff, 2)}/MSF</b> — ${fm(diff * p.order)} less on this order.${F.railDays !== F.truckDays ? ` ${F.railDays > F.truckDays ? "Truck" : "Rail"} is about ${plural(Math.abs(F.railDays - F.truckDays), "day")} faster.` : ""}`
@@ -565,7 +569,7 @@ function buildPrint() {
         <tr><td>Tarp</td><td>${fm(q.perTruck.tarp)}</td></tr>
         <tr class="tot"><td>Total per truckload</td><td>${fm(q.perTruck.total)}</td></tr>
       </tbody></table>
-      <p class="pq-fine">${m.laneCarriers.length >= 2 ? `Carrier range ${fm(q.lo)}–${fm(q.hi)} per load` : `Likely range ${fm(q.lo)}–${fm(q.hi)} per load`}${F.cars.length ? `; lowest: ${esc(F.cars[0].name)} ${fm(F.cars[0].tot)}` : ""}.</p>
+      <p class="pq-fine">${m.laneCarriers.length >= 2 ? "Carrier range" : "Likely range"} ${fm(truckMsf(F, q.lo), 2)}–${fm(truckMsf(F, q.hi), 2)}/MSF (${fm(q.lo)}–${fm(q.hi)} per load)${F.cars.length ? `; lowest: ${esc(F.cars[0].name)} ${fm(F.cars[0].tot)}` : ""}.</p>
     </section>
     <section><h2>Rail ${m.railRoutes && m.railRoutes.length ? "price by switch route" : "cost"}</h2>${routesHTML}</section>
   </div>
