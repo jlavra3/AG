@@ -6,8 +6,8 @@
 <!-- ASSET VERSION: bump the ?v= value on every file below whenever any of them changes, so browsers never mix old and new copies. -->
 <title>Sales Logistics Tool</title>
 <link rel="icon" href="logo.png">
-<link rel="stylesheet" href="fonts/fonts.css?v=2026.12.16-4">
-<link rel="stylesheet" href="styles.css?v=2026.12.16-4">
+<link rel="stylesheet" href="fonts/fonts.css?v=2026.12.16-5">
+<link rel="stylesheet" href="styles.css?v=2026.12.16-5">
 </head>
 <body class="no-data">
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -233,13 +233,13 @@
       <section class="panel form-panel rail-top">
         <h2><svg aria-hidden="true"><use href="#i-train"/></svg>Rail</h2>
         <div class="frow"><div><label for="railChg">Rail rate change</label><p class="note">Applied to the cost per railcar.</p></div><div class="unit"><input id="railChg" type="number" step="1"><span>%</span></div></div>
-        <div class="frow"><div><label for="swCharge">Switch charge</label><p class="note">Placeholder. Ask logistics for the real interline switch figure.</p></div><div class="unit"><input id="swCharge" type="number" step="10"><span>$/car</span></div></div>
+        <div class="frow"><div><label for="swCharge">Switch charge</label><p class="note">Charge per railcar each time it is handed from one railroad to another. Only added on lanes without rail rates; real rail rates already include it.</p></div><div class="unit"><input id="swCharge" type="number" step="10"><span>$/car</span></div></div>
         <div class="frow"><div><label for="swLane">Switches on this lane</label><p class="note" id="swNote"></p></div><div class="unit"><input id="swLane" type="number" min="0" step="1"><span>count</span></div></div>
         <div class="frow"><div><label for="msfCar">MSF per railcar</label><p class="note" id="msfCarNote"></p></div><div class="unit"><input id="msfCar" type="number" step="0.1"><span>MSF</span></div></div>
         <div class="frow"><div><label for="noSiding">Customer has no rail siding</label><p class="note">Adds a local delivery truck from the rail yard.</p></div><div class="unit"><input id="noSiding" type="checkbox"></div></div>
         <div class="frow"><div><label for="localTruck">Local delivery truck</label><p class="note" id="localNote"></p></div><div class="unit"><input id="localTruck" type="number" step="1"><span>$/truck</span></div></div>
-        <div class="frow"><div><label for="railMpd">Rail miles per day</label><p class="note">Rough placeholder (default 250). The data has no rail transit times.</p></div><div class="unit"><input id="railMpd" type="number" step="10"><span>mi/day</span></div></div>
-        <div class="frow"><div><label for="railDays">Terminal &amp; switching time</label><p class="note">Added to every rail transit estimate (default 2).</p></div><div class="unit"><input id="railDays" type="number" step="0.5"><span>days</span></div></div>
+        <div class="frow"><div><label for="railMpd">Rail miles per day</label><p class="note">Average distance a railcar moves per day, used to estimate rail transit time.</p></div><div class="unit"><input id="railMpd" type="number" step="10"><span>mi/day</span></div></div>
+        <div class="frow"><div><label for="railDays">Terminal &amp; switching time</label><p class="note">Time spent loading, switching and unloading at rail terminals, added to every rail transit estimate.</p></div><div class="unit"><input id="railDays" type="number" step="0.5"><span>days</span></div></div>
       </section>
     </div>
   </section>
@@ -291,11 +291,11 @@
 <div class="toast" id="toast" role="status" hidden></div>
 <div id="printQuote" class="print-quote" aria-hidden="true"></div>
 
-<script src="config.js?v=2026.12.16-4"></script>
-<script src="geo.js?v=2026.12.16-4"></script>
-<script src="routes.js?v=2026.12.16-4"></script>
-<script src="routing.js?v=2026.12.16-4"></script>
-<script src="model.js?v=2026.12.16-4"></script>
-<script src="app.js?v=2026.12.16-4"></script>
+<script src="config.js?v=2026.12.16-5"></script>
+<script src="geo.js?v=2026.12.16-5"></script>
+<script src="routes.js?v=2026.12.16-5"></script>
+<script src="routing.js?v=2026.12.16-5"></script>
+<script src="model.js?v=2026.12.16-5"></script>
+<script src="app.js?v=2026.12.16-5"></script>
 </body>
 </html>

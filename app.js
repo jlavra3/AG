@@ -771,7 +771,7 @@ function renderAssumptions() {
   if (m) {
     const swn = S.swOverride[m.id] != null ? S.swOverride[m.id] : m.swAuto;
     if (document.activeElement !== $("swLane")) $("swLane").value = swn;
-    $("swNote").innerHTML = `${esc(m.name)}: ${m.railBasis === "history" ? `rail history exists, so the switch cost is already in the rate (default 0)` : `default ${m.swAuto} (whether the railroad reaches the city is assumed. Confirm with the client)`}.`;
+    $("swNote").innerHTML = `Number of times the railcar is handed to another railroad on the selected lane (${esc(m.name)}). ${m.railBasis === "history" ? "This market has rail rates, so switching is already in the price and this starts at 0." : `There are no rail rates to this market, so it starts at ${m.swAuto}.`}`;
   }
 }
 
