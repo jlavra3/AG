@@ -633,10 +633,19 @@ function compareRows() {
     return { p, pm, m, F, q, best: q.best, mode: F.hasRail ? q.cheaper : "truck" };
   })).sort((a, b) => (a.m ? a.best : 1e12) - (b.m ? b.best : 1e12));
 }
+// pick a destination by market name for Lane Quote too; if the current plant has no data
+// for it, switch to the cheapest plant that does
+function setDestinationByName(name) {
+  S.cmpName = name;
+  let m = visibleMarkets().find(x => x.name === name);
+  if (!m) { const best = compareRows().find(r => r.m); if (best) { S.plant = best.p; m = best.m; } }
+  if (m) { S.marketId = m.id; S.showEst = null; }
+}
 function openPlantLane(p, id) { S.plant = p; S.marketId = id; S.showEst = null; location.hash = "#quote"; }
 function renderCompare() {
   const names = compareNames();
-  if (!S.cmpName || !names.some(n => n.name === S.cmpName)) S.cmpName = (market() || names[0] || {}).name;
+  const cur = market();                              // shared with Lane Quote
+  S.cmpName = cur ? cur.name : (names[0] || {}).name;
   const tg = names.filter(n => n.key), rest = names.filter(n => !n.key);
   $("cMarket").innerHTML = [["Proposal target markets", tg], ["Other markets", rest]].filter(g => g[1].length)
     .map(([lab, l]) => `<optgroup label="${lab}">${l.map(n => `<option${n.name === S.cmpName ? " selected" : ""}>${esc(n.name)}</option>`).join("")}</optgroup>`).join("");
@@ -952,7 +961,7 @@ function wire() {
   $("region").addEventListener("click", e => { const b = e.target.closest("button[data-region]"); if (!b) return; S.region = b.dataset.region; renderAll(); });
   $("xPlant").addEventListener("click", e => { const b = e.target.closest("button[data-plant]"); if (!b) return; const name = (market() || {}).name; S.plant = b.dataset.plant; const m = PM().markets.find(x => x.name === name); S.marketId = m ? m.id : null; MAPS.explore.hover = null; MAPS.explore.picked = null; renderAll(); });
   $("xRegion").addEventListener("click", e => { const b = e.target.closest("button[data-region]"); if (!b) return; S.region = b.dataset.region; MAPS.explore.hover = null; renderAll(); });
-  $("cMarket").addEventListener("change", e => { S.cmpName = e.target.value; renderAll(); });
+  $("cMarket").addEventListener("change", e => { setDestinationByName(e.target.value); renderAll(); });
   $("cOrder").addEventListener("input", e => { const v = parseFloat(e.target.value); if (v > 0) { S.order = v; $("order").value = v; renderAll(); } });
   $("cRegion").addEventListener("click", e => { const b = e.target.closest("button[data-region]"); if (!b) return; S.region = b.dataset.region; renderAll(); });
   $("cTable").addEventListener("click", e => { const b = e.target.closest("button[data-open]"); if (b) openPlantLane(b.dataset.open, b.dataset.id); });
