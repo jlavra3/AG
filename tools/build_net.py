@@ -1,4 +1,8 @@
-"""Build compact routable road + rail networks for the lower 48 from Natural Earth 10m data."""
+"""Rebuilds routes.js: routable road and rail networks for the lower 48 from Natural Earth 10m data.
+
+Usage: python3 tools/build_net.py <folder with ne_10m_roads.geojson and ne_10m_railroads_north_america.geojson> routes.js
+Data: https://github.com/nvkelso/natural-earth-vector (geojson folder). Only needed to change the map networks.
+"""
 import json, math, sys, heapq
 from collections import defaultdict
 NE = sys.argv[1]; OUT = sys.argv[2]

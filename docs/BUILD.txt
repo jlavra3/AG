@@ -1,0 +1,5 @@
+Handoff documents. Edit the .md sources, then rebuild each one (pandoc + python-docx + LibreOffice):
+  pandoc User_Guide.md -o raw.docx --reference-doc=ref.docx
+  python3 post.py raw.docx Sales_Logistics_Tool_User_Guide.docx
+  soffice --headless --convert-to pdf Sales_Logistics_Tool_User_Guide.docx
+Add --number-sections for Maintenance_Guide.md and Methodology.md.
