@@ -3,11 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<!-- ASSET VERSION: bump the ?v= value on every file below whenever any of them changes, so browsers never mix old and new copies. -->
+<!-- Bump every ?v= below when any file changes, so browsers don't mix cached copies. -->
 <title>Sales Logistics Tool</title>
 <link rel="icon" href="logo.png">
-<link rel="stylesheet" href="fonts/fonts.css?v=2026.12.16-5">
-<link rel="stylesheet" href="styles.css?v=2026.12.16-5">
+<link rel="stylesheet" href="fonts/fonts.css?v=2026.12.16-6">
+<link rel="stylesheet" href="styles.css?v=2026.12.16-6">
 </head>
 <body class="no-data">
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -27,7 +27,7 @@
 
 <div class="app">
 
-<!-- ============================== SIDEBAR (navigation only) ============================== -->
+<!-- Sidebar -->
 <aside class="sidebar" id="sidebar">
   <div class="brand">
     <a class="logo" href="#explore" aria-label="Sales Logistics Tool home">
@@ -51,11 +51,11 @@
   </div>
 </aside>
 
-<!-- ============================== MAIN ============================== -->
+<!-- Main -->
 <main class="main" id="main">
 <div class="wrap">
 
-  <!-- Start screen: shown until a data file is loaded -->
+  <!-- Start screen, until a file is loaded -->
   <section class="welcome" id="welcome" aria-labelledby="welcomeTitle">
     <div class="welcome-card">
       <h1 id="welcomeTitle">Load the freight data to begin</h1>
@@ -75,7 +75,7 @@
     </div>
   </section>
 
-  <!-- Lane controls: shared by every data page -->
+  <!-- Lane controls -->
   <section class="controls" id="controls" aria-label="Lane">
     <label class="field ctl"><span>Origin plant</span><span class="ctl-in"><svg aria-hidden="true"><use href="#i-plant"/></svg><select id="plant"></select></span></label>
     <label class="field ctl grow"><span>Destination</span><span class="ctl-in"><svg aria-hidden="true"><use href="#i-pin"/></svg><select id="dest"></select></span></label>
@@ -84,7 +84,7 @@
     <a class="source" id="sourceBox" href="#data"></a>
   </section>
 
-  <!-- Map: choose a plant, click a destination to open its lane quote -->
+  <!-- Map -->
   <section class="view" id="view-explore" data-title="Map" hidden>
     <header class="page-head"><div>
       <h1>Choose a lane</h1>
@@ -147,7 +147,7 @@
     </div>
   </section>
 
-  <!-- Compare plants: one market, every plant side by side -->
+  <!-- Compare plants -->
   <section class="view" id="view-compare" data-title="Compare Plants" hidden>
     <header class="page-head"><div>
       <div class="kicker">Compare plants</div>
@@ -291,11 +291,11 @@
 <div class="toast" id="toast" role="status" hidden></div>
 <div id="printQuote" class="print-quote" aria-hidden="true"></div>
 
-<script src="config.js?v=2026.12.16-5"></script>
-<script src="geo.js?v=2026.12.16-5"></script>
-<script src="routes.js?v=2026.12.16-5"></script>
-<script src="routing.js?v=2026.12.16-5"></script>
-<script src="model.js?v=2026.12.16-5"></script>
-<script src="app.js?v=2026.12.16-5"></script>
+<script src="config.js?v=2026.12.16-6"></script>
+<script src="geo.js?v=2026.12.16-6"></script>
+<script src="routes.js?v=2026.12.16-6"></script>
+<script src="routing.js?v=2026.12.16-6"></script>
+<script src="model.js?v=2026.12.16-6"></script>
+<script src="app.js?v=2026.12.16-6"></script>
 </body>
 </html>

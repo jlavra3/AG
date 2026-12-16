@@ -7,7 +7,7 @@
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="../fonts/fonts.css">
 <style>
-/* Layout: control strip on top, map left + quote panel right, then carrier bars, market ranking, assumptions. Truck = slate blue, rail = oxide. */
+/* Truck = slate blue, rail = oxide. */
 :root{
   --bg:#f3f4f1; --panel:#ffffff; --ink:#1c2220; --muted:#5d6763; --line:#d8dcd7; --land:#e6e8e2; --land-line:#c3c8c1; --water:#f3f4f1;
   --truck:#2f5d8a; --truck-soft:#2f5d8a1f; --rail:#a2532a; --rail-soft:#a2532a1f; --key:#1c2220; --good:#2f7a4f; --warn:#a36b12;
@@ -221,7 +221,7 @@ function quote(m,p,cIdx){
   return{perTruck,trucks,tTot,tMsf:tTot/p.order,perCar,cars,swn,last,rTot,rMsf:rTot/p.order,days:Math.max(1,Math.ceil(m.mi/500))};
 }
 
-/* ---------- map ---------- */
+/* Map */
 const VB={w:760,h:800}, LON0=-101.2, LON1=-84.6, LAT1=47.2, K=Math.cos(toR(40.5));
 const SC=VB.w/((LON1-LON0)*K);
 const px=(lon,lat)=>[(lon-LON0)*K*SC,(LAT1-lat)*SC];
@@ -297,7 +297,7 @@ function draw(){
   });
 }
 
-/* ---------- panel ---------- */
+/* Panel */
 function dl(node,rows){node.innerHTML=rows.map(r=>`<dt>${r[0]}</dt><dd>${r[1]}</dd>`).join("");}
 function panel(){
   const p=params(),m=MARKETS.find(x=>x.id===S.dest);

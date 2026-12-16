@@ -1,11 +1,8 @@
-/* ============================================================================
-   DUKE FREIGHT MAP — SETTINGS YOU CAN EDIT
-   Change values here, save, and refresh the browser. Rates themselves come
-   from the CSV (rates.csv, or a file uploaded on the "Update Data" page).
-   ========================================================================== */
+// Settings for the Sales Logistics Tool. Edit, save and refresh the page.
+// Rates come from the CSV loaded in the browser, not from this file.
 window.CONFIG = {
 
-  // Branding. The logo file sits in this folder. Colours were sampled from the American Gypsum logo.
+  // Logo file in this folder and colours from the American Gypsum logo.
   brand: {
     name: "American Gypsum",
     logos: ["logo.png"],
@@ -18,11 +15,8 @@ window.CONFIG = {
     }
   },
 
-  // (v2 has no built-in data file: the user loads the CSV each visit.)
-
-  // Plant locations. The CSV's "Plant" column is matched to these names
-  // (case doesn't matter). A plant missing here still works in the tables,
-  // but it can't be drawn on the map or used for cities with no rate data.
+  // Matched to the CSV's Plant column (not case-sensitive). A plant missing here
+  // still shows in tables but can't be mapped or estimated.
   plants: {
     "Duke":        { label: "Duke, OK",        lat: 34.664, lon: -99.568 },
     "Georgetown":  { label: "Georgetown, SC",  lat: 33.365, lon: -79.290 },
@@ -32,7 +26,7 @@ window.CONFIG = {
   },
   defaultPlant: "Duke",
 
-  // Destination regions in the "Show" filter. Two-letter state codes.
+  // Region filter: state codes, or null for all.
   regions: {
     "Midwest": ["IL", "IN", "IA", "KS", "MI", "MN", "MO", "NE", "ND", "OH", "SD", "WI"],
     "All destinations": null
@@ -40,12 +34,10 @@ window.CONFIG = {
   defaultRegion: "Midwest",
   defaultMarket: "Chicago, IL",
 
-  // Target markets. Rows in the CSV within `marketRadiusMiles` of a market's
-  // centre are counted as that market (e.g. Olathe and Lee's Summit -> Kansas City).
-  // Cities in the CSV that aren't near any of these are added automatically.
-  //   key: 1  = proposal target market (highlighted)
-  //   pop     = metro population in millions (2020 Census, approximate)
-  //   sw      = railroad switches assumed when there is no rail history (off-railroad cities)
+  // Destinations within marketRadiusMiles of a market are grouped into it; other
+  // cities in the data get their own entry.
+  // key: 1 = proposal target, pop = metro population (millions),
+  // sw = switches assumed when there are no rail rates.
   marketRadiusMiles: 40,
   markets: [
     { name: "Chicago, IL",              lat: 41.88, lon: -87.63, key: 1, pop: 9.62, sw: 0 },
@@ -72,21 +64,21 @@ window.CONFIG = {
     { name: "Cleveland, OH",            lat: 41.50, lon: -81.69, pop: 2.09, sw: 0 }
   ],
 
-  // Starting values on the Assumptions page. "auto" = worked out from the data.
+  // Assumptions page defaults. "auto" = taken from the data for the selected plant.
   defaults: {
-    millNet: 226.08,        // $/MSF target mill net (Eagle FY2026 wallboard avg net sales price)
-    fscPerMile: "auto",     // truck fuel surcharge $/mile; auto = median of the plant's last 14 days of truckloads
-    tarp: "auto",           // $ per truckload; auto = plant median
-    truckBaseChangePct: 0,  // % applied to truck base rates (market moves)
+    millNet: 226.08,        // $/MSF, Eagle FY2026 wallboard average net sales price
+    fscPerMile: "auto",     // $/mile; auto = median of the last 14 days of truckloads
+    tarp: "auto",           // $ per truckload
+    truckBaseChangePct: 0,  // % applied to truck base rates
     railChangePct: 0,       // % applied to rail cost per car
-    switchCharge: 450,      // $ per railcar per switch (placeholder — confirm with logistics)
-    msfPerTruck: "auto",    // auto = plant's average truckload
-    msfPerCar: "auto",      // auto = plant's average railcar
-    localTruck: "auto"      // $ per local delivery truck when customer has no siding; auto = plant median load under 60 mi
+    switchCharge: 450,      // $ per railcar per switch
+    msfPerTruck: "auto",
+    msfPerCar: "auto",
+    localTruck: "auto"      // $ per local delivery truck; auto = median load under 60 mi
   },
 
-  // Minimum loads for a carrier to get its own rate index (fewer = too noisy).
+  // Loads needed before a carrier gets its own rate index.
   minCarrierLoads: 8,
-  // How far around a city to look for "regional" lanes when estimating a city with no data.
+  // Radius for the regional adjustment on estimated lanes.
   regionalRadiusMiles: 175
 };

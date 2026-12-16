@@ -1,8 +1,4 @@
-/* ============================================================================
-   DUKE FREIGHT MAP — SETTINGS YOU CAN EDIT
-   Change values here, save, and refresh the browser. Rates themselves come
-   from the CSV (rates.csv, or a file uploaded on the "Update Data" page).
-   ========================================================================== */
+// v1 settings. Edit, save and refresh the page. Rates come from rates.csv or an uploaded file.
 window.CONFIG = {
 
   // Branding. The logo file sits in this folder. Colours were sampled from the American Gypsum logo.
@@ -80,7 +76,7 @@ window.CONFIG = {
     tarp: "auto",           // $ per truckload; auto = plant median
     truckBaseChangePct: 0,  // % applied to truck base rates (market moves)
     railChangePct: 0,       // % applied to rail cost per car
-    switchCharge: 450,      // $ per railcar per switch (placeholder — confirm with logistics)
+    switchCharge: 450,      // $ per railcar per switch
     msfPerTruck: "auto",    // auto = plant's average truckload
     msfPerCar: "auto",      // auto = plant's average railcar
     localTruck: "auto"      // $ per local delivery truck when customer has no siding; auto = plant median load under 60 mi

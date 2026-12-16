@@ -1,9 +1,4 @@
-/* ============================================================================
-   ESTIMATED ROUTES
-   Finds a likely truck route (Interstates preferred, then US highways) and a
-   likely rail corridor between two points, using the networks in routes.js.
-   This is for the map only. Freight costs use the miles in the rate data.
-   ========================================================================== */
+// Estimated truck and rail routes for the maps (display only; costs use the data's miles).
 (function () {
 "use strict";
 const RAD = Math.PI / 180;
@@ -13,7 +8,7 @@ const hav = (a, b) => { // [lon, lat]
   return 3958.8 * 2 * Math.asin(Math.sqrt(h));
 };
 
-// Road: trucks favour Interstates, so US highways and junction links "cost" a bit more per mile.
+// Per-mile weights so truck routes favour Interstates.
 const WEIGHT = { road: { 0: 1, 1: 1.22, 9: 1.6 }, rail: { 0: 1, 9: 1.4 } };
 
 function decode(net, kind) {
@@ -30,13 +25,12 @@ function decode(net, kind) {
     adj[a].push(e); adj[b].push(e);
     return e;
   });
-  // coarse grid of every vertex for snapping
+  // Grid of all vertices, for snapping points to the network
   const grid = new Map(), G = 0.5;
   edges.forEach(e => e.pts.forEach((p, i) => { const k = Math.floor(p[0] / G) + "," + Math.floor(p[1] / G); if (!grid.has(k)) grid.set(k, []); grid.get(k).push([e, i]); }));
   return { kind, nodes, edges, adj, grid, G };
 }
 
-// nearest point on the network to [lon, lat]
 function snap(net, p) {
   let best = null, bd = Infinity;
   for (let r = 0; r < 6 && (!best || r <= 1 + Math.ceil(bd / 35)); r++) {
@@ -50,7 +44,6 @@ function snap(net, p) {
   return best;
 }
 
-// tiny binary heap
 function Heap() { const h = []; return {
   push(c, v) { h.push([c, v]); let i = h.length - 1; while (i) { const j = (i - 1) >> 1; if (h[j][0] <= h[i][0]) break; [h[i], h[j]] = [h[j], h[i]]; i = j; } },
   pop() { const t = h[0], l = h.pop(); if (h.length) { h[0] = l; let i = 0; for (;;) { const a = 2 * i + 1, b = a + 1; let m = i; if (a < h.length && h[a][0] < h[m][0]) m = a; if (b < h.length && h[b][0] < h[m][0]) m = b; if (m === i) break; [h[i], h[m]] = [h[m], h[i]]; i = m; } } return t; },
@@ -60,7 +53,7 @@ function route(net, from, to) {
   const s = snap(net, from), t = snap(net, to);
   if (!s || !t) return null;
   const wpm = e => e.w / Math.max(e.miles, 1e-6);
-  let path; // list of [edge, fromIdx, toIdx] pieces
+  let path; // [edge, fromIdx, toIdx] pieces
   if (s.e === t.e) path = [[s.e, s.i, t.i]];
   else {
     const dist = new Float64Array(net.nodes.length).fill(Infinity), prev = new Array(net.nodes.length);
@@ -88,7 +81,6 @@ function route(net, from, to) {
     path.push(prev[u].start);
     path.reverse();
   }
-  // stitch coordinates + miles + highway segments
   const pts = [from], segs = [];
   let miles = hav(from, s.e.pts[s.i]);
   for (const [e, i0, i1] of path) {
@@ -103,7 +95,7 @@ function route(net, from, to) {
   return { pts, miles, segs, offNetStart: s.d, offNetEnd: t.d };
 }
 
-// "US-62 → I-44 → I-55": the named highways that carry a meaningful share of the trip, in order
+// Main named highways on the route, in order.
 function summary(r, minMiles = 40) {
   if (!r) return [];
   let out = [];
@@ -113,7 +105,7 @@ function summary(r, minMiles = 40) {
     if (last && last.name === sg.name) last.miles += sg.miles; else out.push({ name: sg.name, miles: sg.miles });
   }
   out = out.filter(x => x.miles >= minMiles);
-  // drop a short detour between two stretches of the same road (e.g. I-44 → I-244 → I-44 around Tulsa)
+  // Drop short bypasses between two stretches of the same road (I-44, I-244, I-44).
   out = out.filter((x, i) => !(i > 0 && i < out.length - 1 && out[i - 1].name === out[i + 1].name && x.miles < 80));
   const merged = [];
   for (const x of out) { const l = merged[merged.length - 1]; if (l && l.name === x.name) l.miles += x.miles; else merged.push({ ...x }); }
@@ -123,7 +115,7 @@ function summary(r, minMiles = 40) {
 let NETS = null;
 const cache = new Map();
 function get(kind) { if (!window.NET) return null; if (!NETS) NETS = {}; if (!NETS[kind]) NETS[kind] = decode(window.NET[kind], kind); return NETS[kind]; }
-// from/to as [lat, lon] (same as the rest of the site)
+// from/to are [lat, lon]
 function estimate(kind, fromLL, toLL) {
   const k = kind + fromLL.join() + "|" + toLL.join();
   if (cache.has(k)) return cache.get(k);

@@ -1,15 +1,10 @@
-/* ============================================================================
-   DATA + RATE MODEL
-   Reads the client's freight CSV, cleans it, and works out every number the
-   site shows. Nothing here needs editing for routine data updates.
-   ========================================================================== */
+// Reads the freight CSV, cleans it, and builds the per-plant rate model.
 (function () {
 "use strict";
 
-/* ---------------------------------------------------------------- text + CSV */
+// Text and CSV
 
-// Excel exports from the client are Windows-1252 (curly apostrophes etc.).
-// Try strict UTF-8 first, fall back to Windows-1252.
+// The client's Excel exports are Windows-1252, so fall back to it when the file isn't valid UTF-8.
 function decodeBytes(buf) {
   const bytes = new Uint8Array(buf);
   let start = (bytes[0] === 0xEF && bytes[1] === 0xBB && bytes[2] === 0xBF) ? 3 : 0;
@@ -35,10 +30,10 @@ function parseCSV(text) {
   return rows;
 }
 
-/* ---------------------------------------------------------------- columns */
+// Columns
 
 const norm = s => String(s || "").toLowerCase().replace(/[^a-z0-9]/g, "");
-// field -> accepted header spellings (normalised: lowercase, letters/digits only)
+// Accepted header spellings per field, compared lowercase with punctuation removed.
 const COLUMNS = {
   plant:    { req: true,  names: ["plant", "origin", "originplant", "shipfrom"], label: "Plant" },
   date:     { req: false, names: ["shipconfirmdatetime", "shipconfirmdate", "shipdate", "date"], label: "Ship Confirm Date/Time" },
@@ -63,7 +58,7 @@ function findHeader(rows) {
     const names = rows[r].map(norm);
     if (names.includes("plant") && names.some(x => COLUMNS.total.names.includes(x))) return r;
   }
-  // fall back: first row that has the most recognisable column names
+  // Otherwise take the row with the most recognisable headers.
   let best = -1, bestHits = 0;
   for (let r = 0; r < Math.min(rows.length, 30); r++) {
     const names = rows[r].map(norm);
@@ -81,7 +76,7 @@ const toNum = v => {
   return isFinite(x) ? x : NaN;
 };
 
-/* ---------------------------------------------------------------- places */
+// Places
 
 const STATE_NAMES = { AL:"ALABAMA",AK:"ALASKA",AZ:"ARIZONA",AR:"ARKANSAS",CA:"CALIFORNIA",CO:"COLORADO",CT:"CONNECTICUT",DE:"DELAWARE",DC:"DISTRICT OF COLUMBIA",FL:"FLORIDA",GA:"GEORGIA",HI:"HAWAII",ID:"IDAHO",IL:"ILLINOIS",IN:"INDIANA",IA:"IOWA",KS:"KANSAS",KY:"KENTUCKY",LA:"LOUISIANA",ME:"MAINE",MD:"MARYLAND",MA:"MASSACHUSETTS",MI:"MICHIGAN",MN:"MINNESOTA",MS:"MISSISSIPPI",MO:"MISSOURI",MT:"MONTANA",NE:"NEBRASKA",NV:"NEVADA",NH:"NEW HAMPSHIRE",NJ:"NEW JERSEY",NM:"NEW MEXICO",NY:"NEW YORK",NC:"NORTH CAROLINA",ND:"NORTH DAKOTA",OH:"OHIO",OK:"OKLAHOMA",OR:"OREGON",PA:"PENNSYLVANIA",RI:"RHODE ISLAND",SC:"SOUTH CAROLINA",SD:"SOUTH DAKOTA",TN:"TENNESSEE",TX:"TEXAS",UT:"UTAH",VT:"VERMONT",VA:"VIRGINIA",WA:"WASHINGTON",WV:"WEST VIRGINIA",WI:"WISCONSIN",WY:"WYOMING" };
 const NAME_TO_ST = {}; for (const k in STATE_NAMES) NAME_TO_ST[STATE_NAMES[k]] = k;
@@ -127,7 +122,7 @@ function cityVariants(c) {
   return v;
 }
 const geoCache = {};
-// -> [lat, lon] or null. Uses the city name first, then the ZIP3 area.
+// [lat, lon] from the city name, falling back to the ZIP3 area.
 function locate(city, st, zip) {
   const G = window.GEO; if (!G) return null;
   const k = city + "|" + st + "|" + (zip || "");
@@ -148,7 +143,7 @@ function miles(a, b) { // straight-line miles between [lat,lon] pairs
   return 3958.8 * 2 * Math.asin(Math.sqrt(h));
 }
 
-/* ---------------------------------------------------------------- ingest */
+// Ingest
 
 function parseDate(s) {
   s = String(s || "").trim(); if (!s) return null;
@@ -173,7 +168,6 @@ function modeOf(raw) {
   return null;
 }
 
-/* Turns CSV text into clean records + a report of what was read and skipped. */
 function ingest(text) {
   const rows = parseCSV(text);
   const report = { totalLines: rows.length, headerRow: -1, missing: [], found: {}, skipped: {}, warnings: [], used: 0 };
@@ -195,7 +189,7 @@ function ingest(text) {
 
   for (let i = hr + 1; i < rows.length; i++) {
     const r = rows[i];
-    if (!r.some(v => String(v).trim() !== "")) continue; // blank line
+    if (!r.some(v => String(v).trim() !== "")) continue;
     const plant = plantName(get(r, "plant"));
     if (!plant) { skip("No plant"); continue; }
     const mode = modeOf(get(r, "mode"));
@@ -206,13 +200,13 @@ function ingest(text) {
     if (!(total > 0)) { skip("Missing or zero freight cost"); continue; }
     const st = stateCode(get(r, "state"));
     if (!st) { skip("Unrecognised state"); continue; }
-    const city = cityKey(get(r, "city").split(/[,;\/]/)[0]); // multi-stop loads ("BEATRICE,COLUMBUS") -> first stop
+    const city = cityKey(get(r, "city").split(/[,;\/]/)[0]); // multi-stop loads: keep the first stop
     if (!city) { skip("No destination city"); continue; }
 
     let base = toNum(get(r, "base")); const fscRate = toNum(get(r, "fsc")); const tarpIn = toNum(get(r, "tarp"));
     const fscAmt = fscRate > 0 ? fscRate * mi : 0;
     if (idx.base != null && get(r, "base") !== "" && !isFinite(base)) report.badBase = (report.badBase || 0) + 1;
-    // Tarp is listed on some rows where the total doesn't include it (mostly rail). Count it only if it's in the total.
+    // Some rows (mostly rail) list a tarp that isn't in the total; only count it if it is.
     let tarp = 0;
     if (tarpIn > 0) {
       if (isFinite(base)) tarp = Math.abs(total - (base + fscAmt + tarpIn)) <= Math.abs(total - (base + fscAmt)) ? tarpIn : 0;
@@ -222,7 +216,7 @@ function ingest(text) {
     const other = total - base - fscAmt - tarp;
 
     const zip = get(r, "zip");
-    // rail switching city, e.g. "VIA East St. Louis, IL" -> { name: "East St. Louis, IL", ll }
+    // Switching city, e.g. "VIA East St. Louis, IL".
     let via = null;
     const viaRaw = get(r, "via").replace(/^\s*via\b[\s:.-]*/i, "").trim();
     if (viaRaw) {
@@ -270,7 +264,7 @@ function titleCaseCarrier(s) {
   return t;
 }
 
-/* ---------------------------------------------------------------- statistics */
+// Statistics
 
 const median = a => { const s = a.filter(isFinite).slice().sort((x, y) => x - y); const n = s.length; if (!n) return NaN; return n % 2 ? s[(n - 1) / 2] : (s[n / 2 - 1] + s[n / 2]) / 2; };
 const mean = a => { const s = a.filter(isFinite); return s.length ? s.reduce((x, y) => x + y, 0) / s.length : NaN; };
@@ -285,11 +279,11 @@ function fitLine(pts) { // pts: [x, y, weight]
 }
 function groupBy(arr, keyFn) { const m = new Map(); for (const x of arr) { const k = keyFn(x); if (!m.has(k)) m.set(k, []); m.get(k).push(x); } return m; }
 
-/* ---------------------------------------------------------------- plant model */
+// Plant model
 
 const marketState = name => { const m = String(name).match(/,\s*([A-Z]{2})/); return m ? m[1] : null; };
 
-/* Everything about one plant that doesn't depend on the user's assumptions. */
+// Everything about one plant that doesn't depend on the user's assumptions.
 function buildPlant(all, plant) {
   const P = CONFIG.plants[plant] || null;
   const origin = P ? [P.lat, P.lon] : null;
@@ -299,7 +293,7 @@ function buildPlant(all, plant) {
   const dates = recs.map(r => r.date).filter(Boolean).sort((a, b) => a - b);
   const lastDate = dates[dates.length - 1] || null;
 
-  // --- data-driven defaults
+  // Defaults taken from the data
   const recentCut = lastDate ? new Date(lastDate.getTime() - 14 * 864e5) : null;
   const recentFsc = truck.filter(r => r.fscRate > 0 && (!recentCut || (r.date && r.date >= recentCut))).map(r => r.fscRate);
   const fscNow = median(recentFsc.length ? recentFsc : truck.filter(r => r.fscRate > 0).map(r => r.fscRate));
@@ -307,15 +301,15 @@ function buildPlant(all, plant) {
   const msfTruck = mean(truck.filter(r => r.kind === "shipment" && r.msf > 3 && r.msf < 60).map(r => r.msf));
   const msfCar = mean(rail.filter(r => r.msf > 20).map(r => r.msf));
   const localLoads = truck.filter(r => r.miles < 60 && r.kind === "shipment").map(r => r.total);
-  // no short local loads for this plant -> use every plant's, then a flat fallback
+  // No short local loads for this plant: use all plants, then a flat fallback.
   let localTruck = median(localLoads);
   if (!isFinite(localTruck)) localTruck = median(all.filter(r => r.mode === "truck" && r.kind === "shipment" && r.miles < 60).map(r => r.total));
   if (!isFinite(localTruck)) localTruck = 550;
 
-  // --- road miles vs straight-line
+  // Road miles vs straight-line miles
   const circ = origin ? median(truck.filter(r => r.ll).map(r => { const d = miles(origin, r.ll); return d > 50 ? r.miles / d : NaN; })) : NaN;
 
-  // --- truck base-rate line: base $/load = a + b x miles, one point per destination city (and kind), weighted by sqrt(loads)
+  // Base rate vs miles, one point per destination, weighted by sqrt(loads)
   const lanes = [];
   for (const [, g] of groupBy(truck.filter(r => r.miles >= 100), r => r.city + "|" + r.st + "|" + r.kind)) {
     lanes.push({ city: g[0].city, st: g[0].st, ll: g[0].ll, kind: g[0].kind, n: g.length, mi: median(g.map(r => r.miles)), base: median(g.map(r => r.base)) });
@@ -323,7 +317,7 @@ function buildPlant(all, plant) {
   const baseFit = fitLine(lanes.map(l => [l.mi, l.base, Math.sqrt(l.n)])) || { a: 0, b: 2, r2: 0, mape: .2, n: 0 };
   const modelBase = mi => Math.max(150, baseFit.a + baseFit.b * mi);
 
-  // --- carrier index: each carrier's median of (its base / line), long-haul loads
+  // Carrier index: median of the carrier's base rate relative to the line
   const carrierStats = [];
   for (const [name, g] of groupBy(truck, r => r.carrier)) {
     const lh = g.filter(r => r.miles >= 100);
@@ -335,7 +329,7 @@ function buildPlant(all, plant) {
   }
   carrierStats.sort((a, b) => (a.idx ?? 9) - (b.idx ?? 9));
 
-  // --- rail: this plant's railroad, fitted on that railroad's cars from every plant
+  // Rail line, fitted on this plant's railroad across all plants
   const railroad = rail.length ? [...groupBy(rail, r => r.carrier)].sort((a, b) => b[1].length - a[1].length)[0][0] : null;
   const fam = c => String(c).split(/[\/\s]/)[0].toUpperCase();
   const rrRows = railroad ? all.filter(r => r.mode === "rail" && fam(r.carrier) === fam(railroad)) : [];
@@ -343,7 +337,7 @@ function buildPlant(all, plant) {
   for (const [, g] of groupBy(rrRows, r => r.plant + "|" + r.city + "|" + r.st)) railLanes.push({ plant: g[0].plant, city: g[0].city, st: g[0].st, n: g.length, mi: median(g.map(r => r.miles)), cost: median(g.map(r => r.total)) });
   const railFit = railLanes.length >= 3 ? fitLine(railLanes.map(l => [l.mi, l.cost, Math.sqrt(l.n)])) : null;
 
-  // --- markets
+  // Markets
   const radius = CONFIG.marketRadiusMiles;
   const markets = CONFIG.markets.map(m => ({ id: "m:" + m.name, name: m.name, st: marketState(m.name), ll: [m.lat, m.lon], key: !!m.key, pop: m.pop ?? null, swDefault: m.sw ?? 1, curated: true, rows: [] }));
   const auto = new Map();
@@ -370,19 +364,18 @@ function buildPlant(all, plant) {
     else if (isFinite(m.straight) && isFinite(circ)) { m.mi = m.straight * circ; m.miSource = "est"; }
     else { m.mi = NaN; m.miSource = "none"; }
 
-    // per-carrier lane rates: quotes win over shipments (they're the current price)
+    // Quotes win over shipments because they are the current price.
     m.laneCarriers = [];
     for (const [name, g] of groupBy(t, r => r.carrier)) {
       const q = g.filter(r => r.kind === "quote"), s = g.filter(r => r.kind === "shipment"), use = q.length ? q : s;
       const ds = use.map(r => r.date).filter(Boolean).sort((a, b) => a - b);
       m.laneCarriers.push({ name, source: q.length ? "quote" : "shipment", n: use.length, base: median(use.map(r => r.base)), mi: median(use.map(r => r.miles)), last: ds[ds.length - 1] || null, first: ds[0] || null });
     }
-    // typical base for the lane
     if (m.quotes.length) { m.basis = "quote"; m.laneBase = median(m.laneCarriers.filter(c => c.source === "quote").map(c => c.base)); }
     else if (m.ships.length) { m.basis = "shipment"; m.laneBase = median(m.ships.map(r => r.base)); }
     else if (isFinite(m.mi)) {
       m.basis = "model";
-      // regional adjustment: how far nearby lanes sit above/below the plant-wide line
+      // Regional adjustment: how far nearby lanes sit above or below the line.
       const near = lanes.filter(l => l.ll && miles(l.ll, m.ll) <= CONFIG.regionalRadiusMiles);
       const ratios = near.map(l => l.base / modelBase(l.mi));
       m.regional = near.length >= 2 ? median(ratios) : 1;
@@ -390,14 +383,13 @@ function buildPlant(all, plant) {
       m.laneBase = modelBase(m.mi) * m.regional;
     } else { m.basis = "none"; m.laneBase = NaN; }
 
-    // rail per car
     if (rl.length && railroad) {
-      // every rail move from this plant starts on its railroad; interline carriers ("BNSF/CSX") hand off at the switching city
+      // Interline carriers like "BNSF/CSX" start on the plant's railroad, so all rows count.
       m.railBasis = "history"; m.railCar = median(rl.map(r => r.total)); m.railN = rl.length; m.railCarrier = railroad;
     } else if (railFit && isFinite(m.mi)) { m.railBasis = "model"; m.railCar = railFit.a + railFit.b * m.mi; m.railN = 0; m.railCarrier = railroad; }
     else { m.railBasis = "none"; m.railCar = NaN; m.railN = 0; }
     m.swAuto = m.railBasis === "history" ? 0 : m.swDefault;
-    // rail price by switching route (Direct, VIA Chicago, VIA East St. Louis...)
+    // Price per switching route
     m.railRoutes = [];
     if (m.railBasis === "history") {
       for (const [k, g] of groupBy(rl, r => r.via ? r.via.name : "")) {
@@ -419,9 +411,8 @@ function buildPlant(all, plant) {
   };
 }
 
-/* ---------------------------------------------------------------- quoting */
+// Quoting
 
-// p = resolved assumptions { order, millNet, fsc, tarp, baseChg, railChg, swCharge, msfTruck, msfCar, noSiding, localTruck, swOverride }
 function quote(PM, m, p, carrier) {
   let base = m.laneBase, source = m.basis, n = 0;
   if (carrier) { base = carrier.base; source = carrier.source; n = carrier.n; }
@@ -445,7 +436,7 @@ function quote(PM, m, p, carrier) {
   return { perTruck, trucks, tTot, tMsf, lo, hi, source, n, perCar, cars, swn, last, rTot, rMsf, best, cheaper: isFinite(rMsf) && rMsf < tMsf ? "rail" : "truck", breakEven: p.millNet + best, days: Math.max(1, Math.ceil(m.mi / 500)) };
 }
 
-// Every carrier for a lane: its own lane rate when it has one, else its index x the lane's typical base.
+// Carriers without a rate on the lane are estimated as lane base x their index.
 function carriersForLane(PM, m) {
   const out = [], seen = new Set();
   for (const c of m.laneCarriers) {

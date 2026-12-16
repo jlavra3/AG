@@ -1,6 +1,4 @@
-/* ============================================================================
-   DUKE FREIGHT MAP — page logic (views, map, upload). See model.js for the math.
-   ========================================================================== */
+// v1 page logic: views, map and upload. Loads rates.csv from the server folder.
 (function () {
 "use strict";
 const M = window.Model, C = window.CONFIG;
@@ -14,7 +12,7 @@ const range = (a, b) => !a ? "—" : (a.getFullYear() === b.getFullYear() ? `${f
 const pct = v => isFinite(v) ? Math.round(v * 100) + "%" : "—";
 const plural = (n, w, pl) => `${fn(n)} ${n === 1 ? w : (pl || w + "s")}`;
 
-/* ---------------------------------------------------------------- state */
+// State
 const S = {
   text: null, records: [], report: null, source: null, pm: {},
   plant: null, region: C.defaultRegion, marketId: null, order: 500,
@@ -24,14 +22,14 @@ const PREF = "dukeFreightMap.prefs.v2";
 function loadPrefs() { try { const p = JSON.parse(localStorage.getItem(PREF) || "{}"); Object.assign(S, { plant: p.plant || null, region: p.region || C.defaultRegion, marketId: p.marketId || null, order: p.order || 500, A: p.A || {}, swOverride: p.swOverride || {} }); } catch (e) {} }
 function savePrefs() { try { localStorage.setItem(PREF, JSON.stringify({ plant: S.plant, region: S.region, marketId: S.marketId, order: S.order, A: S.A, swOverride: S.swOverride })); } catch (e) {} }
 
-/* ---------------------------------------------------------------- browser storage for uploads (IndexedDB) */
+// Browser storage for uploads (IndexedDB)
 const DB = "duke-freight-map", STORE = "files";
 function idb() { return new Promise((res, rej) => { const r = indexedDB.open(DB, 1); r.onupgradeneeded = () => r.result.createObjectStore(STORE); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }); }
 async function idbGet(k) { try { const db = await idb(); return await new Promise((res, rej) => { const t = db.transaction(STORE).objectStore(STORE).get(k); t.onsuccess = () => res(t.result || null); t.onerror = () => rej(t.error); }); } catch (e) { return null; } }
 async function idbPut(k, v) { const db = await idb(); return new Promise((res, rej) => { const t = db.transaction(STORE, "readwrite"); t.objectStore(STORE).put(v, k); t.oncomplete = () => res(); t.onerror = () => rej(t.error); }); }
 async function idbDel(k) { try { const db = await idb(); return await new Promise(res => { const t = db.transaction(STORE, "readwrite"); t.objectStore(STORE).delete(k); t.oncomplete = () => res(); t.onerror = () => res(); }); } catch (e) {} }
 
-/* ---------------------------------------------------------------- data */
+// Data
 function useText(text, source) {
   const { records, report } = M.ingest(text);
   if (report.fatal) throw new Error(report.fatal);
@@ -86,7 +84,7 @@ async function boot() {
   if (ok) renderAll(); else { renderSource(); renderDataView(); }
 }
 
-/* ---------------------------------------------------------------- assumptions */
+// Assumptions
 function dflt(key, dataVal) { const v = C.defaults[key]; return v === "auto" || v == null ? dataVal : v; }
 function params() {
   const D = PM().defaults, A = S.A;
@@ -107,7 +105,7 @@ function params() {
   };
 }
 
-/* ---------------------------------------------------------------- markets */
+// Markets
 function regionStates() { return C.regions[S.region] || null; }
 function visibleMarkets() { const rs = regionStates(); return PM().markets.filter(m => !rs || rs.includes(m.st)); }
 function market() {
@@ -124,7 +122,7 @@ function basisText(m, short) {
 }
 function basisClass(b) { return b === "quote" ? "quote" : b === "shipment" ? "ship" : "model"; }
 
-/* ---------------------------------------------------------------- render: shell */
+// Render: shell
 function renderAll() {
   if (!S.report) return;
   renderSidebar(); renderSource();
@@ -160,7 +158,7 @@ function renderSource() {
 
 function banner(html) { const b = $("banner"); if (!html) { b.hidden = true; return; } b.innerHTML = html; b.hidden = false; }
 
-/* ---------------------------------------------------------------- render: lane quote */
+// Render: lane quote
 function laneTitle(m) { return `${PM().label} → ${m.name}`; }
 
 function renderQuote() {
@@ -175,7 +173,6 @@ function renderQuote() {
   if (m.pop) chips.push(`<span class="chip">Metro pop. ${m.pop} M</span>`);
   $("laneChips").innerHTML = chips.join("");
 
-  // truck card
   $("tBasis").className = "tag " + basisClass(m.basis);
   $("tBasis").textContent = m.basis === "model" ? "Estimate · no rate data" : "From " + basisText(m);
   $("tMsf").innerHTML = `${fm(q.tMsf, 2)}<small> /MSF</small>`;
@@ -192,7 +189,6 @@ function renderQuote() {
   rows.push(["Fuel surcharge", `${fm(p.fsc, 2)}/mi × ${fn(m.mi)} mi`], ["Trucks", fn(q.trucks)], ["Order total", fm(q.tTot)], ["Driving days", "~" + q.days]);
   $("tDl").innerHTML = rows.map(([a, b]) => `<dt>${a}</dt><dd class="${/[a-z]{3}/i.test(b) && !/^\$/.test(b) ? "txt" : ""}">${b}</dd>`).join("");
 
-  // rail card
   const rr = pm.railroad;
   $("rTitle").textContent = rr ? `Rail · ${rr}` : "Rail";
   if (!isFinite(q.perCar)) {
@@ -210,7 +206,6 @@ function renderQuote() {
     $("rDl").innerHTML = rows2.map(([a, b]) => `<dt>${a}</dt><dd class="${/[a-z]{4}/.test(b) ? "txt" : ""}">${b}</dd>`).join("");
   }
 
-  // verdict
   const v = $("verdict");
   if (isFinite(q.rMsf)) {
     const diff = Math.abs(q.tMsf - q.rMsf), w = q.cheaper;
@@ -225,11 +220,11 @@ function renderQuote() {
   drawMap();
 }
 
-/* ---------------------------------------------------------------- map */
+// Map
 const RAD = Math.PI / 180, P0 = 29.5 * RAD, P1 = 45.5 * RAD, NN = (Math.sin(P0) + Math.sin(P1)) / 2, CC = 1 + Math.sin(P0) * (2 * NN - Math.sin(P0)), R0 = Math.sqrt(CC) / NN;
 function rawAlb(l, ph) { const r = Math.sqrt(CC - 2 * NN * Math.sin(ph)) / NN; return [r * Math.sin(l * NN), R0 - r * Math.cos(l * NN)]; }
 const CEN = rawAlb(-0.6 * RAD, 38.7 * RAD);
-// Same projection as the state outlines (Albers USA lower 48, 975 x 610)
+// Albers USA, matching the pre-projected state outlines in geo.js (975 x 610).
 function proj(lat, lon) { const p = rawAlb((lon + 96) * RAD, lat * RAD); return [487.5 + 1300 * (p[0] - CEN[0]), 305 - 1300 * (p[1] - CEN[1])]; }
 const ST_LABEL = { AL:[32.8,-86.8],AZ:[34.3,-111.7],AR:[34.9,-92.4],CA:[37.2,-119.5],CO:[39,-105.5],CT:[41.6,-72.7],DE:[39,-75.5],FL:[28.6,-82.4],GA:[32.7,-83.4],ID:[44.4,-114.6],IL:[40,-89.2],IN:[39.9,-86.3],IA:[42.1,-93.5],KS:[38.5,-98.4],KY:[37.5,-85.3],LA:[31,-92.4],ME:[45.4,-69.2],MD:[39.2,-76.8],MA:[42.3,-71.8],MI:[43.4,-84.7],MN:[46.3,-94.4],MS:[32.7,-89.7],MO:[38.4,-92.5],MT:[47,-109.6],NE:[41.5,-99.8],NV:[39.3,-116.6],NH:[43.7,-71.6],NJ:[40.2,-74.6],NM:[34.4,-106.1],NY:[42.9,-75.5],NC:[35.5,-79.4],ND:[47.5,-100.5],OH:[40.3,-82.8],OK:[35.6,-97.5],OR:[43.9,-120.6],PA:[40.9,-77.8],RI:[41.7,-71.5],SC:[33.9,-80.9],SD:[44.4,-100.2],TN:[35.9,-86.4],TX:[31.5,-99.3],UT:[39.3,-111.7],VT:[44,-72.7],VA:[37.5,-78.8],WA:[47.4,-120.5],WV:[38.6,-80.6],WI:[44.6,-89.9],WY:[43,-107.5] };
 const SVGNS = "http://www.w3.org/2000/svg";
@@ -261,7 +256,6 @@ function drawMap() {
     el("text", { x, y, class: "stlabel", "text-anchor": "middle", "font-size": 11 * k }, gs).textContent = st;
   }
 
-  // routes
   const q = sel ? M.quote(pm, sel, p) : null;
   if (o && sel) {
     const [dx, dy] = proj(sel.ll[0], sel.ll[1]);
@@ -304,7 +298,6 @@ function drawMap() {
     g.addEventListener("click", () => selectMarket(m.id));
     g.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); selectMarket(m.id); } });
   }
-  // plant
   if (o) {
     const og = el("g", { class: "origin" }, svg), s = 8 * k;
     el("rect", { x: o[0] - s, y: o[1] - s, width: 2 * s, height: 2 * s, transform: `rotate(45 ${o[0]} ${o[1]})`, fill: "var(--ink)" }, og);
@@ -323,7 +316,7 @@ function tip(html, e) {
 }
 function selectMarket(id) { S.marketId = id; renderAll(); }
 
-/* ---------------------------------------------------------------- render: carriers */
+// Render: carriers
 function renderCarriers() {
   const pm = PM(), m = market(), p = params();
   if (!m) return;
@@ -353,7 +346,7 @@ function renderCarriers() {
       : `<p class="note">No carriers to show. Tick the box above to include estimates.</p>`);
 }
 
-/* ---------------------------------------------------------------- render: ranking */
+// Render: ranking
 function renderRanking() {
   const pm = PM(), p = params(), vis = visibleMarkets();
   $("rankTitle").textContent = `${pm.label} · ${S.region} · ${fn(p.order)} MSF`;
@@ -371,7 +364,7 @@ function renderRanking() {
     `<tr><td class="l" colspan="9">No destinations for this plant in this region.</td></tr>`;
 }
 
-/* ---------------------------------------------------------------- render: assumptions */
+// Render: assumptions
 const AFIELDS = ["millNet", "fsc", "tarp", "baseChg", "msfTruck", "railChg", "swCharge", "msfCar", "localTruck"];
 function renderAssumptions() {
   const p = params(), pm = PM(), D = pm.defaults, m = market();
@@ -391,7 +384,7 @@ function renderAssumptions() {
   }
 }
 
-/* ---------------------------------------------------------------- render: method */
+// Render: method
 function renderMethod() {
   const pm = PM(), p = params(), vis = visibleMarkets(), r = S.report;
   const cnt = b => vis.filter(m => m.basis === b).length;
@@ -444,7 +437,7 @@ function renderMethod() {
   </ul></div>`;
 }
 
-/* ---------------------------------------------------------------- render: update data */
+// Render: update data
 function reportSummary(r, title) {
   const plants = Object.entries(r.byPlant).sort((a, b) => (b[1].truck + b[1].rail) - (a[1].truck + a[1].rail));
   const skipped = Object.entries(r.skipped);
@@ -532,7 +525,7 @@ async function revert() {
   }
 }
 
-/* ---------------------------------------------------------------- routing + events */
+// Routing + events
 const VIEWS = ["quote", "carriers", "ranking", "assumptions", "method", "data"];
 function route() {
   const v = (location.hash || "#quote").slice(1);
