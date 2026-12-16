@@ -145,7 +145,7 @@ function renderAll() {
   else if (v === "carriers") renderCarriers();
   else if (v === "ranking") renderRanking();
   else if (v === "assumptions") renderAssumptions();
-  else if (v === "method") renderMethod();
+  else if (v === "about") renderAbout();
   else if (v === "data") renderDataView();
   savePrefs();
 }
@@ -200,12 +200,12 @@ function renderQuote() {
   const tParts = [["Base", q.perTruck.base, "var(--truck)"], ["Fuel surcharge", q.perTruck.fsc, "var(--fuel)"], ["Tarp", q.perTruck.tarp, "var(--tarp)"]];
   const railRate = hasR ? q.perCar - q.swn * p.swCharge : NaN;
   const rParts = hasR ? [["Rail freight", railRate * q.cars, "var(--rail)"], ["Switches", q.swn * p.swCharge * q.cars, "var(--fuel)"], ["Last-mile trucks", q.last, "var(--tarp)"]] : [];
-  const obar = (parts, scale) => `<div class="obar" aria-hidden="true">${parts.filter(x => x[1] > 0).map(([n, v, c]) => `<div style="width:${(v / maxOrder * 100).toFixed(2)}%;background:${c}" title="${n}: ${fm(v)}"></div>`).join("")}</div>`;
+  const obar = (parts, est) => `<div class="obar${est ? " est" : ""}" aria-hidden="true">${parts.filter(x => x[1] > 0).map(([n, v, c]) => `<div style="width:${(v / maxOrder * 100).toFixed(2)}%;background:${c}" title="${n}: ${fm(v)}"></div>`).join("")}</div>`;
   const srcT = m.basis === "model" ? `<span class="src model">Estimate</span><span class="sub">No rate data for this lane</span>` : `<span class="src ${basisClass(m.basis)}">${m.basis === "quote" ? "Carrier quotes" : "Loads shipped"}</span><span class="sub">${basisText(m)}${m.firstDate ? " · " + range(m.firstDate, m.lastDate) : ""}</span>`;
   const srcR = m.railBasis === "history" ? `<span class="src ship">Cars shipped</span><span class="sub">${plural(m.railN, "car")} to this market</span>` : `<span class="src model">Rough estimate</span><span class="sub">${esc(rr || "")} cost line, R² ${pm.railFit ? pm.railFit.r2.toFixed(2) : "—"}</span>`;
   const rows = [
     ["Freight cost per MSF", `<span class="big">${fm(q.tMsf, 2)}<small> /MSF</small></span>`, `<span class="big">${fm(q.rMsf, 2)}<small> /MSF</small></span>`, hasR ? `<b>${bestName} saves ${fm(diff, 2)}</b> per MSF` : ""],
-    ["Order total", `<span class="em">${fm(q.tTot)}</span>${obar(tParts.map(([n, v, c]) => [n, v * q.trucks, c]))}`, `<span class="em">${fm(q.rTot)}</span>${obar(rParts)}`, hasR ? `<b>${fm(diff * p.order)}</b> less by ${best}` : ""],
+    ["Order total", `<span class="em">${fm(q.tTot)}</span>${obar(tParts.map(([n, v, c]) => [n, v * q.trucks, c]), m.basis === "model")}`, `<span class="em">${fm(q.rTot)}</span>${obar(rParts, m.railBasis === "model")}`, hasR ? `<b>${fm(diff * p.order)}</b> less by ${best}` : ""],
     ["Cost per load", `${fm(q.perTruck.total)}<span class="sub">per truckload</span>`, `${fm(q.perCar)}<span class="sub">per railcar${q.swn ? ", incl. switches" : ""}</span>`, hasR ? `A railcar carries about ${fn(p.msfCar / p.msfTruck, 1)}× a truck` : ""],
     ["Loads needed", `${plural(q.trucks, "truck")}<span class="sub">${fn(p.msfTruck, 1)} MSF each</span>`, `${plural(q.cars, "railcar")}<span class="sub">${fn(p.msfCar, 1)} MSF each${p.noSiding ? ` + ${plural(q.trucks, "local truck")}` : ""}</span>`, ""],
     ["Break-even delivered price", `${fm(p.millNet + q.tMsf, 2)}<span class="sub">per MSF</span>`, `${fm(p.millNet + q.rMsf, 2)}<span class="sub">per MSF</span>`, `For a ${fm(p.millNet, 2)}/MSF mill net`],
@@ -482,8 +482,9 @@ function previewHTML(m) {
   const max = Math.max(q.tMsf, F.hasRail ? q.rMsf : 0);
   return `<div class="kicker">${esc(pm.label)} →</div><h2 style="margin-bottom:4px">${esc(m.name)}</h2>
     <div class="facts" style="margin:0 0 14px">${m.key ? `<span class="fact key">Target market</span>` : ""}<span class="fact"><b>${fn(m.mi)}</b> road mi</span></div>
-    <div class="pv-row"><span>Truck $/MSF</span>${bar("t", q.tMsf, max, q.cheaper === "truck" && F.hasRail)}</div>
+    <div class="pv-row"><span>Truck $/MSF</span>${bar("t" + (m.basis === "model" ? " est" : ""), q.tMsf, max, q.cheaper === "truck" && F.hasRail)}</div>
     <div class="pv-row"><span>Rail $/MSF</span>${F.hasRail ? bar("r" + (m.railBasis === "model" ? " est" : ""), q.rMsf, max, q.cheaper === "rail") : `<span class="note" style="margin:0">No rail for this plant</span>`}</div>
+    ${m.basis === "model" || (F.hasRail && m.railBasis === "model") ? `<p class="note" style="margin:6px 0 0">Striped bar = estimate (no ${m.basis === "model" ? "truck" : "rail"}${m.basis === "model" && F.hasRail && m.railBasis === "model" ? " or rail" : ""} rates for this lane).</p>` : ""}
     ${F.hasRail ? `<p class="pv-verdict"><b>${q.cheaper === "rail" ? "Rail" : "Truck"}</b> is cheaper by <b>${fm(Math.abs(q.tMsf - q.rMsf), 2)}/MSF</b> on a ${fn(p.order)} MSF order.</p>` : ""}
     <dl class="qd"><dt>Break-even price</dt><dd>${fm(q.breakEven, 2)}/MSF</dd><dt>Truck priced from</dt><dd>${m.basis === "model" ? "Estimate" : basisText(m)}</dd>
       ${F.hasRail ? `<dt>Rail priced from</dt><dd>${m.railBasis === "history" ? plural(m.railN, "rate") : "Estimate"}</dd>` : ""}
@@ -636,7 +637,7 @@ function renderCompare() {
     <thead><tr><th></th>${cols.map((r, i) => `<th scope="col" class="${r === win ? "win" : ""}"><div class="mode"><div><div class="nm">${esc(r.pm.label)}</div><div class="eq">${r.m ? `#${i + 1} of ${ok.length}` : "No price for this market"}</div></div>${r === win ? `<span class="pill win">${icon("i-check")}Lowest cost</span>` : ""}</div></th>`).join("")}</tr></thead>
     <tbody>
       <tr><th scope="row">Best option</th>${cols.map(r => cell(r, r.m ? `<span class="big">${fm(r.best, 2)}<small> /MSF</small></span><span class="sub">by ${modeName(r).toLowerCase()}</span>` : "")).join("").replace(/<td class="">(?=<\/td>)/g, '<td class="na">Not in this plant\'s data. No shipments or quotes to this city')}</tr>
-      ${line("Truck vs rail ($/MSF)", r => bar("t", r.q.tMsf, r.mode === "truck" && r.F.hasRail) + (r.F.hasRail ? bar("r" + (r.m.railBasis === "model" ? " est" : ""), r.q.rMsf, r.mode === "rail") : `<div class="mb r"><div></div><span style="color:var(--muted)">no rail</span></div>`))}
+      ${line("Truck vs rail ($/MSF)", r => bar("t" + (r.m.basis === "model" ? " est" : ""), r.q.tMsf, r.mode === "truck" && r.F.hasRail) + (r.F.hasRail ? bar("r" + (r.m.railBasis === "model" ? " est" : ""), r.q.rMsf, r.mode === "rail") : `<div class="mb r"><div></div><span style="color:var(--muted)">no rail</span></div>`))}
       ${line("More than lowest", r => r === win ? `<b style="color:var(--good)">Lowest</b>` : `+${fm(r.best - win.best, 2)}/MSF<span class="sub">+${fm((r.best - win.best) * r.F.p.order)} on the order</span>`)}
       ${line("Order total (best mode)", r => `${fm(r.mode === "rail" ? r.q.rTot : r.q.tTot)}<span class="sub">${r.mode === "rail" ? plural(r.q.cars, "railcar") : plural(r.q.trucks, "truck")}</span>`)}
       ${line("Break-even delivered price", r => `${fm(r.q.breakEven, 2)}<span class="sub">per MSF</span>`)}
@@ -707,7 +708,7 @@ function renderRanking() {
   const bar = (cls, v, win) => `<div class="mb ${cls}${win ? " win" : ""}"><div class="tr"><div style="width:${isFinite(v) ? (v / max * 100).toFixed(1) : 0}%"></div></div><span>${fm(v, 2)}</span></div>`;
   $("rank").tBodies[0].innerHTML = rows.map(r => `<tr data-id="${esc(r.m.id)}" class="${r.m.id === S.marketId ? "sel" : ""}" tabindex="0">
     <td class="l"><span class="${r.m.key ? "key" : ""}">${esc(r.name)}</span></td><td>${fn(r.mi)}${r.m.miSource === "est" ? "*" : ""}</td>
-    <td class="l bars">${bar("t", r.tMsf, r.cheaper === "truck")}${isFinite(r.rMsf) ? bar("r" + (r.m.railBasis === "model" ? " est" : ""), r.rMsf, r.cheaper === "rail") : `<div class="mb r"><div></div><span style="color:var(--muted)">no rail</span></div>`}</td>
+    <td class="l bars">${bar("t" + (r.m.basis === "model" ? " est" : ""), r.tMsf, r.cheaper === "truck")}${isFinite(r.rMsf) ? bar("r" + (r.m.railBasis === "model" ? " est" : ""), r.rMsf, r.cheaper === "rail") : `<div class="mb r"><div></div><span style="color:var(--muted)">no rail</span></div>`}</td>
     <td class="l ${r.cheaper === "rail" ? "c-rail" : "c-truck"}">${r.cheaper === "rail" ? "Rail" : "Truck"}</td>
     <td>${fm(r.save, 2)}</td><td>${fm(r.breakEven, 2)}</td>
     <td class="l basis ${r.m.basis === "model" ? "model" : ""}">${r.m.basis === "model" ? "Estimate" : basisText(r.m)}</td>
@@ -735,61 +736,95 @@ function renderAssumptions() {
   }
 }
 
-/* ---------------------------------------------------------------- render: method */
-function renderMethod() {
-  const pm = PM(), p = params(), vis = visibleMarkets(), r = S.report;
-  const cnt = b => vis.filter(m => m.basis === b).length;
-  const bf = pm.baseFit, rf = pm.railFit;
-  const railHist = vis.filter(m => m.railBasis === "history");
-  const quotesN = pm.truck.filter(x => x.kind === "quote").length, shipsN = pm.truck.filter(x => x.kind === "shipment").length;
-  $("method").innerHTML = `
-  <div class="panel"><h2>Truck: cost per load</h2>
-    <div class="formula">Freight cost = Base + FSC ($/mi) × miles + Tarp</div>
-    <p>The client's file splits every load into those three parts. Base rates hold fairly steady, but the fuel surcharge moves with diesel. So the tool keeps each lane's base rate and applies <b>one current fuel surcharge</b> (${fm(p.fsc, 2)}/mi) and tarp (${fm(p.tarp)}) to every lane. You can change both on the Assumptions page.</p>
-    <p>Each lane's base rate comes from the best data available:</p>
-    <ol style="padding-left:18px;margin:0 0 10px">
-      <li><b>Carrier rate quotes</b> to that market (median across carriers). These are current prices.</li>
-      <li>Otherwise, <b>loads actually shipped</b> there (median base).</li>
-      <li>Otherwise, an <b>estimate</b> from the plant-wide line below × a regional adjustment.</li>
-    </ol>
-    <dl class="stat-dl"><dt>Markets shown (${esc(S.region)})</dt><dd>${vis.length}</dd><dt>Priced from quotes</dt><dd>${cnt("quote")}</dd><dt>Priced from shipments</dt><dd>${cnt("shipment")}</dd><dt>Estimated</dt><dd>${cnt("model")}</dd></dl>
+/* ---------------------------------------------------------------- render: about the tool */
+const CREDITS = "Developed by Purdue University students Jose Cochon, Rodrigo Dangond, Jack Huckenpoehler, Jacob Lavra, Dominic Monacelli, Justin Vargas as part of the Industrial Engineering senior capstone program.";
+function renderAbout() {
+  const pm = PM(), p = params(), r = S.report, bf = pm.baseFit;
+  const ratio = p.msfCar / p.msfTruck;
+  const faq = [
+    ["Is our data uploaded anywhere?",
+     "No. The CSV is read inside your web browser on your own computer. Nothing is sent to a server, and the data is cleared when you close or reload the page. Only your settings on the Assumptions page are remembered on this computer."],
+    ["Why doesn't the price match a carrier's quote exactly?",
+     `The tool keeps each carrier's <b>base rate</b>, but applies <b>one current fuel surcharge</b> (${fm(p.fsc, 2)}/mile now) and the plant's standard tarp to every lane, so all lanes are on today's fuel price. A lane's typical price is also the <b>middle (median)</b> carrier, not the cheapest. The Carriers page shows every carrier's own rate.`],
+    ["What does “Estimate” mean, and how close is it?",
+     `When there are no quotes or shipments for a lane, the tool predicts the price from distance, using the plant's other lanes and nearby lanes in the same region. For ${esc(pm.label)}, truck estimates are typically within about ${pct(bf.mape)} of actual rates. Rail estimates are rougher, so check rail before quoting a lane marked as an estimate.`],
+    ["Why is rail usually cheaper?",
+     `A railcar carries about ${fn(ratio, 1)} times as much as a truck (${fn(p.msfCar, 0)} vs ${fn(p.msfTruck, 1)} MSF), so the cost per MSF is lower. Rail is slower, though, and the default assumes the customer has a rail siding. If they don't, tick <b>Customer has no rail siding</b> on the Assumptions page to add local delivery trucks.`],
+    ["Why does the price per MSF jump when I change the order size?",
+     "Trucks and railcars are counted in whole loads and rounded up. A 500 MSF order needs 19 trucks, and the last one is only partly full, so a slightly smaller or larger order can change the cost per MSF."],
+    ["What are rail switch routes?",
+     "Some rail moves are handed from one railroad to another at a switching city, for example “VIA Chicago, IL”. Each route has its own price; the Lane Quote lists them cheapest first."],
+    ["Why does a plant show no price for some cities?",
+     "A city only appears for a plant if that plant has shipped or received quotes there, or if it is one of the defined target markets. Target markets are priced for every plant."],
+    ["What is the break-even delivered price?",
+     `The lowest price per MSF you can charge the customer and still earn the target mill net (${fm(p.millNet, 2)}/MSF) after paying freight: <b>mill net + freight per MSF</b>.`],
+    ["Do the map routes affect the price?",
+     "No. Routes are drawn from public highway and rail maps so you can see the likely path. Prices always use the miles recorded in the rate data."],
+    ["How do we update the data?",
+     "Export the latest History and Current Rates report as a CSV and load it on the start screen (or on the Data File page). The Data File page shows what was found, including how many quotes and shipments each plant has."]
+  ];
+  $("about").innerHTML = `
+  <section class="panel about-intro">
+    <h2>What the tool does</h2>
+    <p>The Sales Logistics Tool estimates what it costs to deliver wallboard from an American Gypsum plant to a customer's market, by <b>truck</b> and by <b>rail</b>, using the company's own shipment history and carrier rate quotes. For any lane it shows which mode is cheaper, how much you save, and the <b>delivered price</b> needed to hit the target mill net.</p>
+  </section>
+
+  <h2 class="about-h">How it works, in four steps</h2>
+  <div class="steps">
+    <div class="panel step"><span class="num">1</span><h3>Load the data</h3><p>Load the History and Current Rates export. Each row is either a <b>carrier quote</b> (no customer or load size) or a <b>shipped load</b>. Customer pickups are left out.</p></div>
+    <div class="panel step"><span class="num">2</span><h3>Price the truck</h3><p><b>Truck cost per load = base rate + fuel surcharge × miles + tarp.</b> The base rate comes from carrier quotes for the lane, otherwise from past shipments, otherwise it's estimated.</p></div>
+    <div class="panel step"><span class="num">3</span><h3>Price the rail</h3><p>Rail uses the <b>actual rail rates</b> to that market, by switch route. Lanes with no rail rates are estimated from distance.</p></div>
+    <div class="panel step"><span class="num">4</span><h3>Compare and decide</h3><p>It works out how many trucks or railcars the order needs, the total and the <b>cost per MSF</b>, picks the cheaper mode, and adds the mill net to get the <b>break-even delivered price</b>.</p></div>
   </div>
-  <div class="panel"><h2>Estimating lanes with no data</h2>
-    <div class="formula">Base ≈ ${fm(bf.a)} + ${fm(bf.b, 3)} × miles</div>
-    <p>Fitted to ${plural(bf.n, "destination")} ${esc(pm.label)} trucked to (100+ miles, weighted by loads). Quotes and shipments are both included.</p>
-    <dl class="stat-dl"><dt>R²</dt><dd>${bf.r2.toFixed(2)}</dd><dt>Average error per destination</dt><dd>${pct(bf.mape)}</dd></dl>
-    <p><b>Regional adjustment:</b> lanes within ${C.regionalRadiusMiles} miles of the market are compared with the line. If they run 10% above it (e.g. few return loads), the estimate is raised 10%.</p>
-    <p><b>Miles:</b> taken from the rate data where it exists. Elsewhere it's straight-line distance × ${isFinite(pm.circ) ? pm.circ.toFixed(2) : "—"}, the median road-to-straight-line ratio on ${esc(pm.label)}'s lanes.</p>
+
+  <div class="about-grid">
+    <section class="panel">
+      <h2>Where each number comes from</h2>
+      <div class="table-wrap"><table class="about-tbl">
+        <thead><tr><th>Number</th><th>Comes from</th><th>When it's an estimate</th></tr></thead>
+        <tbody>
+          <tr><td>Truck base rate</td><td>Carrier quotes for the market (the middle carrier). If none, past loads shipped there.</td><td>No quotes or loads: predicted from distance using the plant's other lanes.</td></tr>
+          <tr><td>Fuel surcharge</td><td>The typical surcharge in the last two weeks of data (${fm(pm.defaults.fsc, 2)}/mile for ${esc(pm.label)}).</td><td>You can change it on the Assumptions page.</td></tr>
+          <tr><td>Tarp</td><td>The plant's typical tarp charge (${fm(pm.defaults.tarp)}).</td><td>—</td></tr>
+          <tr><td>Rail rate</td><td>Actual rail rates to the market, shown by switch route.</td><td>No rail rates: predicted from distance (rough).</td></tr>
+          <tr><td>Distance</td><td>Road and rail miles recorded in the data.</td><td>No data: straight-line distance × ${isFinite(pm.circ) ? fn(pm.circ, 2) : "—"} (how much longer roads are).</td></tr>
+          <tr><td>Transit time</td><td>Rule of thumb: truck ${fn(p.truckMpd)} miles/day; rail ${fn(p.railDays, p.railDays % 1 ? 1 : 0)} days at terminals + ${fn(p.railMpd)} miles/day.</td><td>Always an estimate. The data has no transit times.</td></tr>
+        </tbody>
+      </table></div>
+    </section>
+    <section class="panel">
+      <h2>Reading the screens</h2>
+      <ul class="keylist">
+        <li><span class="k"><i class="sw t"></i></span><span><b>Solid bar:</b> priced from real quotes, shipments or rail rates.</span></li>
+        <li><span class="k"><i class="sw t est"></i></span><span><b>Striped bar:</b> an estimate, because there are no rates for that lane.</span></li>
+        <li><span class="k"><i class="dot hollow"></i></span><span><b>Hollow dot</b> on the map: a market with no rate data (estimated).</span></li>
+        <li><span class="k"><i class="hl"></i></span><span><b>Green highlight:</b> the cheaper option, or the lowest-cost plant.</span></li>
+        <li><span class="k"><i class="dot ring"></i></span><span><b>Dashed ring:</b> a proposal target market.</span></li>
+        <li><span class="k"><i class="ln"></i></span><span><b>Solid line</b> on a map: estimated truck route. <b>Dashed line:</b> estimated rail route.</span></li>
+        <li><span class="k"><span class="src model">Estimate</span></span><span>Labels like this show what a price is based on.</span></li>
+      </ul>
+    </section>
   </div>
-  <div class="panel"><h2>Rail</h2>
-    ${rf ? `<div class="formula">Cost per car ≈ ${fm(rf.a)} + ${fm(rf.b, 3)} × miles</div>
-    <p>Fitted to ${plural(rf.n, "rail lane")} on ${esc(pm.railroad)} from every plant. This fit is rough (R² ${rf.r2.toFixed(2)}, average error ${pct(rf.mape)}). Where ${esc(pm.label)} has actually shipped railcars to a market, the median actual cost per car is used instead.</p>
-    <p>${railHist.length ? `Rail history in this region: ${railHist.map(m => `${esc(m.name)} (${plural(m.railN, "car")}, ${fm(m.railCar)}/car)`).join("; ")}.` : "No rail history in this region."}</p>
-    <p><b>Switch routes:</b> the file's “Switching City (Rail)” column (e.g. “VIA Chicago, IL”) says where a car is handed to another railroad. Rail rates to a market are grouped by switch route, and the Lane Quote shows each route's price per car and per MSF, cheapest first. The headline rail price is the median across all routes. Those rates already include the interline switch, so no extra switch charge is added.</p>
-    <p>For markets with no rail rates, switch charges (${fm(p.swCharge)} per switch) are added for cities the railroad is assumed not to reach directly. Both the charge and the city list are placeholders.</p>`
-      : `<p>${esc(pm.label)} has no rail shipments in this data file, so rail isn't shown.</p>`}
-  </div>
-  <div class="panel"><h2>Delivered price</h2>
-    <div class="formula">Break-even delivered price = mill net + freight per MSF</div>
-    <p>Freight per MSF = cost per truck (or railcar) × number needed for the order ÷ order MSF. Trucks and cars are rounded up. One truck ≈ ${fn(p.msfTruck, 1)} MSF and one railcar ≈ ${fn(p.msfCar, 1)} MSF.</p>
-    <p>If the customer has no rail siding, rail also pays a local truck from the rail yard for every ${fn(p.msfTruck, 1)} MSF.</p>
-  </div>
-  <div class="panel"><h2>Map routes and transit times</h2>
-    <p>The truck route is the likely path over Interstates and US highways (Interstates preferred). The rail corridor follows main-line track from all railroads, so it isn't necessarily ${pm.railroad ? esc(pm.railroad) + "'s own" : "one railroad's"} line. Both come from Natural Earth's public map data and are for illustration. Mapped truck routes come within about 5% of the rate data's road miles on lanes we checked.</p>
-    <p>Transit times are rough: truck = road miles ÷ ${fn(p.truckMpd)} mi/day. Rail = ${fn(p.railDays, 1)} terminal days + corridor miles ÷ ${fn(p.railMpd)} mi/day. The data has no transit times, so change these on the Assumptions page if logistics has better figures.</p>
-  </div>
-  <div class="panel"><h2>Data in use</h2>
-    <dl class="stat-dl"><dt>File</dt><dd>${esc(S.source.name)}</dd><dt>Rows used (all plants)</dt><dd>${fn(r.used)}</dd><dt>Dates</dt><dd>${range(r.dateMin, r.dateMax)}</dd>
-      <dt>${esc(pm.label)} truck shipments</dt><dd>${fn(shipsN)}</dd><dt>${esc(pm.label)} truck rate quotes</dt><dd>${fn(quotesN)}</dd><dt>${esc(pm.label)} railcars</dt><dd>${fn(pm.rail.length)}</dd></dl>
-    <p class="note">A row with no Ship-To Name and no square footage counts as a rate quote. Quotes are listed once per ZIP code, so each carrier's quotes are reduced to one median rate per market.</p>
-  </div>
-  <div class="panel"><h2>Known limitations</h2><ul>
-    <li>Markets group every destination within ${C.marketRadiusMiles} miles of the market centre (e.g. Olathe → Kansas City). Edit the list in <code>config.js</code>.</li>
-    <li>The rail switch charge and which cities each railroad serves are assumptions. Confirm them with the client.</li>
-    <li>Some carrier quotes cover far more ZIP codes than others. Medians stop that from skewing the results.</li>
-    <li>${fn(r.dupes)} rows are exact duplicates. They're kept because they're probably separate loads.</li>
-    <li>Metro populations are approximate (2020 Census) and only a rough demand signal.</li>
-  </ul></div>`;
+
+  <section class="panel">
+    <h2>Common questions</h2>
+    <div class="faq">${faq.map(([q, a]) => `<details><summary>${q}</summary><p>${a}</p></details>`).join("")}</div>
+  </section>
+
+  <div class="about-grid">
+    <section class="panel">
+      <h2>Data in use</h2>
+      <dl class="qd"><dt>File</dt><dd>${esc(S.source.name)}</dd><dt>Dates</dt><dd>${range(r.dateMin, r.dateMax)}</dd><dt>Rows used</dt><dd>${fn(r.used)}</dd>
+        <dt>${esc(pm.label)} truck quotes / shipments</dt><dd>${fn(pm.truck.filter(x => x.kind === "quote").length)} / ${fn(pm.truck.filter(x => x.kind === "shipment").length)}</dd>
+        <dt>${esc(pm.label)} rail rates</dt><dd>${fn(pm.rail.length)}</dd></dl>
+      <p class="note" style="margin-top:10px">Want the full math? The project's methodology document lists every equation.</p>
+    </section>
+    <section class="panel credits">
+      <h2>About this project</h2>
+      <p>${CREDITS}</p>
+      <p class="note">Map data: Natural Earth and U.S. Census (public domain). Fonts are included with the tool, so it runs without an internet connection.</p>
+    </section>
+  </div>`;
 }
 
 /* ---------------------------------------------------------------- data file */
@@ -862,13 +897,14 @@ async function previewFile(file) {
 }
 
 /* ---------------------------------------------------------------- routing + events */
-const VIEWS = ["explore", "quote", "compare", "carriers", "ranking", "assumptions", "method", "data"];
+const VIEWS = ["explore", "quote", "compare", "carriers", "ranking", "assumptions", "about", "data"];
 function route() {
-  const v = (location.hash || "#explore").slice(1);
+  let v = (location.hash || "#explore").slice(1);
+  if (v === "method") v = "about"; // old link name
   S.view = VIEWS.includes(v) ? v : "explore";
   for (const id of VIEWS) $("view-" + id).hidden = id !== S.view;
   document.querySelectorAll(".nav a").forEach(a => { if (a.dataset.view === S.view && S.report) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); });
-  document.title = S.report ? `${$("view-" + S.view).dataset.title} · Duke Freight Map` : "Load data · Duke Freight Map";
+  document.title = S.report ? `${$("view-" + S.view).dataset.title} · Sales Logistics Tool` : "Load data · Sales Logistics Tool";
   $("controls").classList.toggle("hide", S.view === "data" || S.view === "explore" || S.view === "compare");
   $("sidebar").classList.remove("open"); $("menuBtn").setAttribute("aria-expanded", "false");
 }

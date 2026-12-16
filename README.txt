@@ -1,4 +1,4 @@
-DUKE FREIGHT MAP v2 (load-your-own-data version)
+SALES LOGISTICS TOOL (formerly Duke Freight Map) v2 (load-your-own-data version)
 ================================================
 
 Put every file in this folder into the same folder on the web server. There is NO data file on the server.
@@ -9,7 +9,7 @@ Because no rates live on the server, the site itself holds nothing confidential.
 
 FILES
   index.html   The page: sidebar navigation + Lane Quote, Carriers, Market Ranking, Assumptions,
-               How It Works, Data File.
+               About the Tool, Data File.
   styles.css   Look and layout (American Gypsum navy/red, Inter font).
   fonts/       Self-hosted fonts (open licences included) for every page, so the site makes no outside requests.
   app.js       Page behaviour: start screen, quote layout, map, tables, copy/print.

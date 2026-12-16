@@ -1,4 +1,4 @@
-/* Duke Freight Map. Truck = slate blue, rail = rust, fuel = amber, tarp = sage.
+/* Sales Logistics Tool (American Gypsum). Truck = slate blue, rail = rust, fuel = amber, tarp = sage.
    BRAND: American Gypsum navy + red (from the logo); config.js (brand.colors) can override.
    Font: Inter, chosen for legibility; numbers use tabular figures so columns line up. */
 :root{
@@ -65,9 +65,10 @@ body.no-data .nav a[data-view="data"]{opacity:1}
 /* ---------- type + shared ---------- */
 h1,h2,h3{color:var(--head);margin:0;line-height:1.25}
 .page-head{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap;margin:4px 0 18px}
+.page-head>div:first-child{flex:1 1 520px;min-width:0}
 .page-head h1{font-size:clamp(22px,2.1vw,28px);font-weight:700;letter-spacing:-.015em}
 .kicker{font-size:13px;font-weight:600;color:var(--muted);margin-bottom:4px}
-.lede{color:var(--muted);margin:8px 0 0;max-width:78ch}
+.lede{color:var(--muted);margin:8px 0 0;max-width:none}
 .head-actions{display:flex;gap:8px;flex-wrap:wrap}
 .panel{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:20px;box-shadow:var(--shadow);min-width:0}
 .panel h2{font-size:16px;font-weight:650;margin:0 0 12px;display:flex;align-items:center;gap:8px}
@@ -267,10 +268,14 @@ thead th{font-size:13px;font-weight:600;color:var(--muted);background:var(--pane
 .mb span{text-align:right;font-weight:500}
 .mb.win span{font-weight:700;color:var(--ink)}
 .mb.r.est span{font-style:italic;color:var(--muted)}
+.mb.t.est .tr div{background:repeating-linear-gradient(135deg,var(--truck) 0 2px,transparent 2px 4px);box-shadow:inset 0 0 0 1px var(--truck)}
+.mb.t.est span{font-style:italic;color:var(--muted)}
+.obar.est div{background-image:repeating-linear-gradient(135deg,color-mix(in srgb,var(--panel) 70%,transparent) 0 2px,transparent 2px 5px)!important}
 .rank-legend{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:13px;color:var(--muted);margin-bottom:10px}
 .rank-legend span{display:inline-flex;align-items:center;gap:7px}
 .rank-legend .sw{width:22px;height:9px;border-radius:2px;display:inline-block}
 .rank-legend .sw.t{background:var(--truck)} .rank-legend .sw.r{background:var(--rail)}
+.rank-legend .sw.t.est{background:repeating-linear-gradient(135deg,var(--truck) 0 2px,transparent 2px 4px);box-shadow:inset 0 0 0 1px var(--truck)}
 .rank-legend .sw.r.est{background:repeating-linear-gradient(135deg,var(--rail) 0 2px,transparent 2px 4px);box-shadow:inset 0 0 0 1px var(--rail)}
 .cols td,.cols th{text-align:left;white-space:normal}
 .cols td:first-child{font-weight:600;white-space:nowrap}
@@ -393,6 +398,45 @@ table.compare.plants .mb{grid-template-columns:1fr 64px}
 #cmap .pin text{font-family:var(--font);font-weight:700;fill:var(--ink);paint-order:stroke;stroke:var(--panel);stroke-linejoin:round;pointer-events:none}
 @media (max-width:1180px){.cmp-bar{grid-template-columns:1fr 1fr}.cmp-bar .grow{grid-column:1/-1}}
 @media (max-width:860px){.cmp-bar{grid-template-columns:minmax(0,1fr)}#cmap{aspect-ratio:1.2}}
+
+
+/* ---------- about the tool ---------- */
+.about{display:flex;flex-direction:column;gap:18px}
+.about p{margin:0 0 8px;line-height:1.6}
+.about-intro p{font-size:15.5px;margin:0}
+.about-h{font-size:16px;font-weight:650;margin:6px 0 -6px}
+.steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+.step{position:relative;padding-top:18px}
+.step .num{display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:var(--brand-primary);color:#fff;font-weight:700;margin-bottom:10px}
+.step h3{font-size:15px;font-weight:650;color:var(--head);margin:0 0 6px}
+.step p{font-size:14px;margin:0}
+.about-grid{display:grid;grid-template-columns:1.4fr 1fr;gap:18px;align-items:start}
+.about-tbl td,.about-tbl th{white-space:normal;text-align:left;vertical-align:top;font-size:14px}
+.about-tbl td:first-child{font-weight:600;white-space:nowrap}
+.keylist{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px;font-size:14px}
+.keylist li{display:grid;grid-template-columns:70px 1fr;gap:10px;align-items:center}
+.keylist .k{display:flex;align-items:center}
+.keylist .sw{width:46px;height:10px;border-radius:2px;display:inline-block}
+.keylist .sw.t{background:var(--truck)}
+.keylist .sw.t.est{background:repeating-linear-gradient(135deg,var(--truck) 0 2px,transparent 2px 4px);box-shadow:inset 0 0 0 1px var(--truck)}
+.keylist .dot{width:13px;height:13px;border-radius:50%;display:inline-block}
+.keylist .dot.hollow{border:2px solid var(--muted)}
+.keylist .dot.ring{border:1.5px dashed var(--ink)}
+.keylist .hl{width:46px;height:16px;border-radius:3px;background:var(--good-soft);box-shadow:inset 0 3px 0 var(--good)}
+.keylist .ln{width:46px;height:0;border-top:3px solid var(--truck)}
+.faq details{border-top:1px solid var(--line2);padding:2px 0}
+.faq details:first-child{border-top:0}
+.faq summary{cursor:pointer;font-weight:600;font-size:15px;padding:11px 0;list-style:none;display:flex;gap:10px;align-items:center}
+.faq summary::-webkit-details-marker{display:none}
+.faq summary::before{content:"+";display:grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--soft);color:var(--brand-primary);font-weight:700;flex:none}
+.faq details[open] summary::before{content:"−"}
+.faq details p{margin:0 0 12px 32px;color:var(--ink2);font-size:14.5px}
+.credits p{font-size:14.5px}
+.site-foot{margin-top:36px;padding-top:14px;border-top:1px solid var(--line);font-size:12.5px;color:var(--muted);line-height:1.5}
+.site-foot b{color:var(--ink2);font-weight:600}
+@media (max-width:1180px){.steps{grid-template-columns:1fr 1fr}.about-grid{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:600px){.steps{grid-template-columns:minmax(0,1fr)}.about-tbl td:first-child{white-space:normal}}
+@media print{.site-foot{display:none}}
 
 /* ---------- responsive ---------- */
 @media (max-width:1280px){

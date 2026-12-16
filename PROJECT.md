@@ -1,4 +1,4 @@
-# Duke Freight Map (American Gypsum)
+# Sales Logistics Tool (American Gypsum)
 
 Sales logistics tool: delivered freight estimates (truck vs rail) from the Duke, OK plant (and other plants)
 to Midwest markets, calculated from the client's "History and Current Rates" CSV export.

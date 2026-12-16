@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <!-- ASSET VERSION: bump the ?v= value on every file below whenever any of them changes, so browsers never mix old and new copies. -->
-<title>Duke Freight Map</title>
+<title>Sales Logistics Tool</title>
 <link rel="icon" href="logo.png">
-<link rel="stylesheet" href="fonts/fonts.css?v=2026.12.15-1">
-<link rel="stylesheet" href="styles.css?v=2026.12.15-1">
+<link rel="stylesheet" href="fonts/fonts.css?v=2026.12.16-1">
+<link rel="stylesheet" href="styles.css?v=2026.12.16-1">
 </head>
 <body class="no-data">
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -30,11 +30,11 @@
 <!-- ============================== SIDEBAR (navigation only) ============================== -->
 <aside class="sidebar" id="sidebar">
   <div class="brand">
-    <a class="logo" href="#explore" aria-label="Duke Freight Map home">
+    <a class="logo" href="#explore" aria-label="Sales Logistics Tool home">
       <img id="logo" alt="American Gypsum" hidden>
       <span class="wordmark" id="wordmark">American Gypsum</span>
     </a>
-    <div class="app-name">Duke Freight Map</div>
+    <div class="app-name">Sales Logistics Tool</div>
     <button class="menu-btn" id="menuBtn" aria-expanded="false" aria-controls="sideBody">Menu</button>
   </div>
   <div class="side-body" id="sideBody">
@@ -45,7 +45,7 @@
       <a href="#carriers" data-view="carriers"><svg viewBox="0 0 24 24"><path d="M4 6h10M4 12h16M4 18h7"/></svg>Carriers</a>
       <a href="#ranking" data-view="ranking"><svg viewBox="0 0 24 24"><path d="M5 20V10m7 10V4m7 16v-7"/></svg>Market Ranking</a>
       <a href="#assumptions" data-view="assumptions"><svg viewBox="0 0 24 24"><path d="M4 7h9m4 0h3M4 17h3m4 0h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>Assumptions</a>
-      <a href="#method" data-view="method"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6m0-10v.5"/></svg>How It Works</a>
+      <a href="#about" data-view="about"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6m0-10v.5"/></svg>About the Tool</a>
       <a href="#data" data-view="data"><svg viewBox="0 0 24 24"><path d="M14 3H6v18h12V7zm0 0v4h4M9 12h6m-6 4h6"/></svg>Data File</a>
     </nav>
   </div>
@@ -161,7 +161,7 @@
     </section>
     <div class="verdict" id="cVerdict" aria-live="polite"></div>
     <section class="panel compare-panel" aria-labelledby="cTblTitle">
-      <div class="panel-head"><h2 id="cTblTitle">Plant by plant</h2><span class="note">Columns are sorted cheapest first. Each plant uses its own data, fuel surcharge and tarp.</span></div>
+      <div class="panel-head"><h2 id="cTblTitle">Plant by plant</h2><span class="note">Columns are sorted cheapest first. Each plant uses its own data, fuel surcharge and tarp. Striped bars are estimates.</span></div>
       <div class="table-wrap"><table class="compare plants" id="cTable"></table></div>
     </section>
     <section class="panel map-panel" style="margin-top:18px" aria-labelledby="cMapTitle">
@@ -192,7 +192,7 @@
       <p class="lede">Every market, cheapest first. Truck and rail sit side by side on the same scale. Click a row to open that lane, or a column heading to sort.</p>
     </div></header>
     <div class="panel">
-      <div class="rank-legend"><span><i class="sw t"></i>Truck $/MSF</span><span><i class="sw r"></i>Rail $/MSF</span><span><i class="sw r est"></i>Rail estimate (no railcars went there)</span><span>* estimated road miles</span></div>
+      <div class="rank-legend"><span><i class="sw t"></i>Truck $/MSF</span><span><i class="sw r"></i>Rail $/MSF</span><span><b style="color:var(--ink);font-weight:600">Solid</b> = priced from rate data</span><span><i class="sw t est"></i><i class="sw r est"></i><b style="color:var(--ink);font-weight:600">Striped</b> = estimate (no rates for that lane)</span><span>* estimated road miles</span></div>
       <div class="table-wrap">
         <table class="rank" id="rank">
           <thead><tr>
@@ -244,14 +244,14 @@
     </div>
   </section>
 
-  <!-- How it works -->
-  <section class="view" id="view-method" data-title="How It Works" hidden>
+  <!-- About the tool -->
+  <section class="view" id="view-about" data-title="About the Tool" hidden>
     <header class="page-head"><div>
-      <div class="kicker">Method and data quality</div>
-      <h1>How the estimates work</h1>
-      <p class="lede">Every figure below is recalculated from the loaded data file for the selected plant.</p>
+      <div class="kicker">About the tool</div>
+      <h1>How the Sales Logistics Tool works</h1>
+      <p class="lede">A quick, plain-language guide to where the numbers come from and how to read them.</p>
     </div></header>
-    <div class="method" id="method"></div>
+    <div class="about" id="about"></div>
   </section>
 
   <!-- Data file -->
@@ -280,6 +280,9 @@
       </div>
     </div>
   </section>
+  <footer class="site-foot" id="siteFoot">
+    <b>Sales Logistics Tool</b> · Developed by Purdue University students Jose Cochon, Rodrigo Dangond, Jack Huckenpoehler, Jacob Lavra, Dominic Monacelli, Justin Vargas as part of the Industrial Engineering senior capstone program.
+  </footer>
 </div>
 </main>
 </div>
@@ -288,11 +291,11 @@
 <div class="toast" id="toast" role="status" hidden></div>
 <div id="printQuote" class="print-quote" aria-hidden="true"></div>
 
-<script src="config.js?v=2026.12.15-1"></script>
-<script src="geo.js?v=2026.12.15-1"></script>
-<script src="routes.js?v=2026.12.15-1"></script>
-<script src="routing.js?v=2026.12.15-1"></script>
-<script src="model.js?v=2026.12.15-1"></script>
-<script src="app.js?v=2026.12.15-1"></script>
+<script src="config.js?v=2026.12.16-1"></script>
+<script src="geo.js?v=2026.12.16-1"></script>
+<script src="routes.js?v=2026.12.16-1"></script>
+<script src="routing.js?v=2026.12.16-1"></script>
+<script src="model.js?v=2026.12.16-1"></script>
+<script src="app.js?v=2026.12.16-1"></script>
 </body>
 </html>
