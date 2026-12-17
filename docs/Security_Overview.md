@@ -70,11 +70,13 @@ The tool does not use cookies, camera, microphone, location, notifications, serv
 |:--|:--|:--|
 | `index.html`, `app.js`, `model.js`, `routing.js`, `config.js`, `styles.css` | Written for this tool | Readable source, not minified or obfuscated |
 | `routes.js`, `geo.js` | Generated data files | Map outlines, road/rail lines, city and ZIP coordinates as plain data |
-| `fonts/` | Inter, Barlow, Archivo, IBM Plex Mono | Open-source fonts (SIL Open Font License, included) |
+| `fonts/` | Inter typeface: 4 font files and `fonts.css` | Open-source font (SIL Open Font License). Loaded from the folder, never downloaded. |
 | `logo.png` | American Gypsum logo | |
 | `tools/` | Optional build scripts | Only used to rebuild map data. Never run by the tool and not needed for deployment. |
 
 The map data came from Natural Earth (public domain), us-atlas and a public ZIP-code dataset. It was converted into the two `.js` data files ahead of time. Nothing is downloaded at run time.
+
+The font licence file contains the font project's web address as part of its required copyright notice. Map-data sources are named the same way in comments. These are plain text only: the tool never contacts those addresses or any other site.
 
 A `SHA256SUMS.txt` file in the package lists a checksum for every tool file, so IT can confirm the reviewed files are the ones deployed.
 
